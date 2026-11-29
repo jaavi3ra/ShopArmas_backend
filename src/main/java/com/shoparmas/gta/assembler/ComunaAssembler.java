@@ -1,6 +1,8 @@
 package com.shoparmas.gta.assembler;
 
+import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
+import java.util.List;
 import org.springframework.hateoas.server.RepresentationModelAssembler;
 import org.springframework.stereotype.Component;
 
@@ -11,6 +13,13 @@ import static org.springframework.hateoas.server.mvc.WebMvcLinkBuilder.*;
 
 @Component
 public class ComunaAssembler implements RepresentationModelAssembler<ComunaDTO, EntityModel<ComunaDTO>> {
+
+    public CollectionModel<EntityModel<ComunaDTO>> toCatalogo(List<ComunaDTO> comunas) {
+        var recursos = comunas.stream().map(comuna -> EntityModel.of(comuna)).toList();
+        return CollectionModel.of(recursos)
+                .withFallbackType(EntityModel.class, ComunaDTO.class)
+                .add(linkTo(methodOn(ComunaController.class).listarComunas()).withSelfRel());
+    }
 
     @Override
     public EntityModel<ComunaDTO> toModel(ComunaDTO entity) {

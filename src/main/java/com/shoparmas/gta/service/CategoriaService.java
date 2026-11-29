@@ -16,6 +16,13 @@ public class CategoriaService {
     @Autowired 
     private CategoriaRepository categoriaRepository;
     
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public java.util.List<CategoriaDTO> listarCategoria() {
+        return categoriaRepository.findAll().stream()
+                .map(this::convertirADTO)
+                .toList();
+    }
+
     private CategoriaDTO convertirADTO(Categoria categoria) {
     CategoriaDTO categoriaDTO = new CategoriaDTO();
 

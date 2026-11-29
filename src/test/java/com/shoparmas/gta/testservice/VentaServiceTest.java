@@ -1,5 +1,7 @@
 package com.shoparmas.gta.testservice;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
@@ -54,10 +56,10 @@ class VentaServiceTest {
     void obtenerVentaPorId_DeberiaMapearEntidad() {
         // GIVEN
         Venta entity = entidadExistente();
-        when(ventaRepository.findById(7)).thenReturn(Optional.of(entity));
+        when(ventaRepository.findByIdVentaAndUsuario_IdUsuario(7, 21)).thenReturn(Optional.of(entity));
 
         // WHEN
-        VentaDTO resultado = service.obtenerVentaPorId(7);
+        VentaDTO resultado = service.obtenerVentaPorId(7, 21);
 
         // THEN
         assertEquals(7, resultado.getIdVenta());
@@ -71,13 +73,13 @@ class VentaServiceTest {
     @Test
     void obtenerVentaPorId_DeberiaFallarSiNoExiste() {
         // GIVEN
-        when(ventaRepository.findById(7)).thenReturn(Optional.empty());
+        when(ventaRepository.findByIdVentaAndUsuario_IdUsuario(7, 21)).thenReturn(Optional.empty());
 
         // WHEN
-        RuntimeException error = assertThrows(RuntimeException.class, () -> service.obtenerVentaPorId(7));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> service.obtenerVentaPorId(7, 21));
 
         // THEN
-        assertEquals("Venta no encontrada con ID: 7", error.getMessage());
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
     }
 
     @Test

@@ -16,7 +16,7 @@ public class LoginAssembler implements RepresentationModelAssembler<UsuarioDTO, 
     public EntityModel<UsuarioDTO> toModel(UsuarioDTO entity) {
         return EntityModel.of(entity,
                 linkTo(methodOn(LoginController.class).obtenerUsuarioLogin(entity.getIdUsuario())).withSelfRel(),
-                linkTo(methodOn(LoginController.class).login(entity)).withRel("login")
+                linkTo(methodOn(LoginController.class).login(null)).withRel("login")
         );
     }
 }

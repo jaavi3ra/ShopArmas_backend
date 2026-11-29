@@ -61,4 +61,13 @@ public class Venta {
     @Digits(integer = 10, fraction = 2)
     @Column(name = "total", nullable = false, precision = 12, scale = 2)
     private BigDecimal total;
+
+    @Column(name = "clave_compra")
+    private java.util.UUID claveCompra;
+
+    @Column(name = "huella_compra", length = 64)
+    private String huellaCompra;
+
+    @Column(name = "confirmacion_compra", columnDefinition = "text")
+    private String confirmacionCompra;
 }

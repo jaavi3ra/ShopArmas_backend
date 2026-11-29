@@ -1,7 +1,6 @@
 package com.shoparmas.gta.service;
 
-import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.security.crypto.password.Pbkdf2PasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 
 import com.shoparmas.gta.DTO.RegistroSolicitud;
@@ -16,13 +15,16 @@ import lombok.extern.slf4j.Slf4j;
 @Service 
 public class UsuarioService {
 
-    private final Pbkdf2PasswordEncoder passwordEncoder = Pbkdf2PasswordEncoder.defaultsForSpringSecurity_v5_8();
+    private final PasswordEncoder passwordEncoder;
+    private final UsuarioRepository usuarioRepository;
+    private final RolRepository rolRepository;
 
-    @Autowired 
-    private UsuarioRepository usuarioRepository;
-
-    @Autowired
-    private RolRepository rolRepository;
+    public UsuarioService(PasswordEncoder passwordEncoder, UsuarioRepository usuarioRepository,
+            RolRepository rolRepository) {
+        this.passwordEncoder = passwordEncoder;
+        this.usuarioRepository = usuarioRepository;
+        this.rolRepository = rolRepository;
+    }
 
     public UsuarioDTO registrarUsuario(RegistroSolicitud solicitud) {
         Usuario usuario = new Usuario();
@@ -30,7 +32,7 @@ public class UsuarioService {
         usuario.setCorreo(solicitud.correo());
         usuario.setRol(rolRepository.findByNombreRol("Usuario")
                 .orElseThrow(() -> new IllegalStateException("El rol Usuario no está configurado")));
-        usuario.setContrasenaHash("{pbkdf2@SpringSecurity_v5_8}" + passwordEncoder.encode(solicitud.contrasena()));
+        usuario.setContrasenaHash(passwordEncoder.encode(solicitud.contrasena()));
         return convertirADTO(usuarioRepository.save(usuario));
     }
 

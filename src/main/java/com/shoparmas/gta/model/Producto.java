@@ -95,4 +95,7 @@ public class Producto {
     @NotNull
     @Column(name = "activo", nullable = false)
     private Boolean activo = true;
+
+    @org.hibernate.annotations.Formula("cast(xmin as text)")
+    private String revision;
 }

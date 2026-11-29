@@ -1,5 +1,11 @@
 package com.shoparmas.gta.service;
 
+import java.util.List;
+import com.shoparmas.gta.repository.UsuarioRepository;
+import com.shoparmas.gta.repository.ProductoRepository;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 import com.shoparmas.gta.DTO.FavoritoDTO;
 import com.shoparmas.gta.model.Favorito;
 import com.shoparmas.gta.model.FavoritoID;
@@ -15,11 +21,15 @@ import lombok.extern.slf4j.Slf4j;
 public class FavoritoService {
     @Autowired
     private FavoritoRepository favoritoRepository;
+    @Autowired
+    private UsuarioRepository usuarioRepository;
+    @Autowired
+    private ProductoRepository productoRepository;
 
     private Favorito buscarFavorito(Integer idUsuario, Integer idProducto) {
         log.info("Buscando favorito con ID de usuario: {} y ID de producto: {}", idUsuario, idProducto);
         return favoritoRepository.findByIdUsuarioAndIdProducto(idUsuario, idProducto)
-                .orElseThrow(() -> new RuntimeException("Favorito no encontrado con ID de usuario: " + idUsuario + " y ID de producto: " + idProducto));
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Favorito no encontrado con ID de usuario: " + idUsuario + " y ID de producto: " + idProducto));
     }
 
     private FavoritoDTO convertirADTO(Favorito favorito) {
@@ -33,29 +43,44 @@ public class FavoritoService {
     }
 
 
-    public FavoritoDTO obtenerFavoritoPorId(Integer idUsuario, Integer idProducto) {
-        Favorito favorito = buscarFavorito(idUsuario, idProducto);
-        return convertirADTO(favorito);
+    @Transactional(readOnly = true)
+    public List<FavoritoDTO> listarFavoritos(Integer usuarioAutenticado) {
+        return favoritoRepository.findAllById_IdUsuario(usuarioAutenticado)
+                .stream().map(this::convertirADTO).toList();
     }
 
-    public FavoritoDTO crearFavorito(FavoritoDTO favoritoDTO) {
-        try {
-            log.info("Creando favorito para el usuario con ID: {} y producto con ID: {}", favoritoDTO.getIdUsuario(), favoritoDTO.getIdProducto());
-            Favorito favorito = new Favorito();
-            favorito.setId(new FavoritoID(favoritoDTO.getIdUsuario(), favoritoDTO.getIdProducto()));
-            favorito.setFechaAgregado(favoritoDTO.getFechaAgregado());
+    @Transactional(readOnly = true)
+    public FavoritoDTO obtenerFavoritoPorId(Integer idUsuario, Integer idProducto, Integer usuarioAutenticado) {
+        validarPropietario(idUsuario, usuarioAutenticado);
+        return convertirADTO(buscarFavorito(usuarioAutenticado, idProducto));
+    }
 
-            Favorito guardado = favoritoRepository.save(favorito);
-            return convertirADTO(guardado);
-        } catch (RuntimeException e) {
-            log.error("Error al crear el favorito para el usuario con ID: {} y producto con ID: {}", favoritoDTO.getIdUsuario(), favoritoDTO.getIdProducto(), e);
-            throw e;
+    @Transactional
+    public FavoritoDTO crearFavorito(FavoritoDTO dto, Integer usuarioAutenticado) {
+        validarPropietario(dto.getIdUsuario(), usuarioAutenticado);
+        Integer idProducto = dto.getIdProducto();
+        if (idProducto == null || idProducto <= 0) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Se requiere un idProducto positivo");
         }
+
+        Favorito favorito = new Favorito();
+        favorito.setId(new FavoritoID(usuarioAutenticado, idProducto));
+        favorito.setUsuario(usuarioRepository.getReferenceById(usuarioAutenticado));
+        favorito.setProducto(productoRepository.findById(idProducto)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Producto no encontrado")));
+        favorito.setFechaAgregado(dto.getFechaAgregado());
+        return convertirADTO(favoritoRepository.save(favorito));
     }
 
-    public void eliminarFavorito(Integer idUsuario, Integer idProducto) {
-        log.info("Eliminando favorito con ID de usuario: {} y ID de producto: {}", idUsuario, idProducto);
-        Favorito favorito = buscarFavorito(idUsuario, idProducto);
-        favoritoRepository.delete(favorito);
+    @Transactional
+    public void eliminarFavorito(Integer idUsuario, Integer idProducto, Integer usuarioAutenticado) {
+        validarPropietario(idUsuario, usuarioAutenticado);
+        favoritoRepository.delete(buscarFavorito(usuarioAutenticado, idProducto));
+    }
+
+    private void validarPropietario(Integer idUsuario, Integer usuarioAutenticado) {
+        if (idUsuario != null && !usuarioAutenticado.equals(idUsuario)) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "El propietario debe ser el usuario autenticado");
+        }
     }
 }

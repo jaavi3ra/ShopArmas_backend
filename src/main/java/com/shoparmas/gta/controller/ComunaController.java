@@ -1,6 +1,7 @@
 package com.shoparmas.gta.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +32,12 @@ public class ComunaController {
 
     @Autowired
     private ComunaAssembler assembler;
+
+    @Operation(summary = "Listar comunas para el selector de direcciones")
+    @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<CollectionModel<EntityModel<ComunaDTO>>> listarComunas() {
+        return ResponseEntity.ok(assembler.toCatalogo(comunaService.listarComunas()));
+    }
 
     @Operation(summary = "Obtener comuna por ID")
     @GetMapping(value = "/{idComuna}", produces = MediaTypes.HAL_JSON_VALUE)

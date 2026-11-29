@@ -15,9 +15,7 @@ public class VentaAssembler implements RepresentationModelAssembler<VentaDTO, En
     @Override
     public EntityModel<VentaDTO> toModel(VentaDTO entity) {
         return EntityModel.of(entity,
-                linkTo(methodOn(VentaController.class).obtenerVentaPorId(entity.getIdVenta())).withSelfRel(),
-                linkTo(methodOn(VentaController.class).editarVenta(entity.getIdVenta(), entity)).withRel("editar-venta"),
-                linkTo(methodOn(VentaController.class).eliminarVenta(entity.getIdVenta())).withRel("eliminar")
+                linkTo(methodOn(VentaController.class).obtenerVentaPorId(entity.getIdVenta(), null)).withSelfRel()
         );
     }
 }

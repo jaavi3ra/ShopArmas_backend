@@ -1,6 +1,8 @@
 package com.shoparmas.gta.controller;
 
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +34,11 @@ public class ProductoController {
     @Autowired
     private ProductoAssembler assembler;
 
+    @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
+    public CollectionModel<EntityModel<ProductoDTO>> listarProducto() {
+        return assembler.toCollectionModel(productoService.listarProducto());
+    }
+
     @Operation(summary = "Obtener producto por ID")
     @GetMapping(value = "/{idProducto}", produces = MediaTypes.HAL_JSON_VALUE)
     public ResponseEntity<EntityModel<ProductoDTO>> obtenerProductoPorId(@PathVariable Integer idProducto) {
@@ -49,6 +56,8 @@ public class ProductoController {
         try {
             ProductoDTO creado = productoService.crearProducto(productoDTO);
             return ResponseEntity.ok(assembler.toModel(creado));
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().build();
         }
@@ -61,9 +70,20 @@ public class ProductoController {
         try {
             ProductoDTO actualizado = productoService.actualizarProducto(idProducto, productoDTO);
             return ResponseEntity.ok(assembler.toModel(actualizado));
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().build();
         }
+    }
+
+    public record Publicacion(Boolean activo, String revision) {}
+
+    @PutMapping("/publicacion/{idProducto}")
+    public ResponseEntity<Void> cambiarPublicacion(@PathVariable Integer idProducto,
+            @RequestBody Publicacion publicacion) {
+        productoService.cambiarPublicacion(idProducto, publicacion.activo(), publicacion.revision());
+        return ResponseEntity.noContent().build();
     }
 
     @Operation(summary = "Eliminar producto por ID")

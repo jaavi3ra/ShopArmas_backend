@@ -1,5 +1,13 @@
 package com.shoparmas.gta.testservice;
 
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import com.shoparmas.gta.repository.EstadoArmaRepository;
+import com.shoparmas.gta.repository.SubcategoriaRepository;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -29,6 +37,11 @@ class ProductoServiceTest {
 
     @Mock
     private ProductoRepository productoRepository;
+
+    @Mock
+    private EstadoArmaRepository estados;
+    @Mock
+    private SubcategoriaRepository subcategorias;
 
     @InjectMocks
     private ProductoService service;
@@ -79,6 +92,7 @@ class ProductoServiceTest {
         // GIVEN
         ProductoDTO solicitud = new ProductoDTO();
         solicitud.setNombreProducto("Producto editado");
+        prepararReferencias(solicitud, entidadExistente());
         DataIntegrityViolationException rechazo = new DataIntegrityViolationException("Restricción de integridad");
         when(productoRepository.save(any(Producto.class))).thenThrow(rechazo);
 
@@ -104,6 +118,65 @@ class ProductoServiceTest {
         assertEquals("Producto no encontrado con ID: 7", error.getMessage());
         verify(productoRepository).findById(7);
         verifyNoMoreInteractions(productoRepository);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"false", "true"})
+    void guardaLasRelacionesResueltasEnCreacionYEdicion(boolean editar) {
+        Producto referencias = entidadExistente();
+        ProductoDTO solicitud = new ProductoDTO();
+        prepararReferencias(solicitud, referencias);
+        if (editar) {
+            when(productoRepository.findById(7)).thenReturn(Optional.of(new Producto()));
+        }
+        when(productoRepository.save(any(Producto.class))).thenAnswer(llamada -> {
+            Producto producto = llamada.getArgument(0);
+            assertSame(referencias.getEstadoArma(), producto.getEstadoArma());
+            assertSame(referencias.getSubcategoria(), producto.getSubcategoria());
+            return producto;
+        });
+
+        ProductoDTO respuesta = editar ? service.actualizarProducto(7, solicitud) : service.crearProducto(solicitud);
+
+        assertEquals(21, respuesta.getIdEstadoArma());
+        assertEquals(22, respuesta.getIdSubcategoria());
+        verify(productoRepository).save(any(Producto.class));
+    }
+
+    @ParameterizedTest
+    @CsvSource(value = {"null,22", "21,null", "0,22", "21,-1"}, nullValues = "null")
+    void rechazaIdentificadoresAusentesOInvalidos(Integer estado, Integer subcategoria) {
+        ProductoDTO solicitud = new ProductoDTO();
+        solicitud.setIdEstadoArma(estado);
+        solicitud.setIdSubcategoria(subcategoria);
+
+        var error = assertThrows(ResponseStatusException.class, () -> service.crearProducto(solicitud));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verifyNoInteractions(estados, subcategorias, productoRepository);
+    }
+
+    @ParameterizedTest
+    @CsvSource({"true", "false"})
+    void rechazaReferenciasInexistentesAntesDeGuardar(boolean existeEstado) {
+        Producto referencias = entidadExistente();
+        ProductoDTO solicitud = new ProductoDTO();
+        solicitud.setIdEstadoArma(21);
+        solicitud.setIdSubcategoria(22);
+        if (existeEstado) {
+            when(estados.findById(21)).thenReturn(Optional.of(referencias.getEstadoArma()));
+        }
+        var error = assertThrows(ResponseStatusException.class, () -> service.crearProducto(solicitud));
+
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+        verify(productoRepository, never()).save(any(Producto.class));
+    }
+
+    private void prepararReferencias(ProductoDTO solicitud, Producto referencias) {
+        solicitud.setIdEstadoArma(21);
+        solicitud.setIdSubcategoria(22);
+        when(estados.findById(21)).thenReturn(Optional.of(referencias.getEstadoArma()));
+        when(subcategorias.findById(22)).thenReturn(Optional.of(referencias.getSubcategoria()));
     }
 
     private Producto entidadExistente() {

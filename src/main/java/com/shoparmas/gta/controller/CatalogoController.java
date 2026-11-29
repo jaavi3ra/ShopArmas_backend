@@ -1,5 +1,6 @@
 package com.shoparmas.gta.controller;
 
+import org.springframework.web.server.ResponseStatusException;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
@@ -35,18 +36,16 @@ public class CatalogoController {
     @Operation(summary = "Listar todos los productos del catálogo")
     @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
     public ResponseEntity<CollectionModel<EntityModel<ProductoDTO>>> listarProductosCatalogo() {
-        return ResponseEntity.ok(assembler.toCollectionModel(productoService.listarProductos()));
+        return ResponseEntity.ok(assembler.toCollectionModel(productoService.listarProductosActivos()));
     }
 
     @Operation(summary = "Obtener producto del catálogo por ID")
     @GetMapping(value = "/{idProducto}", produces = MediaTypes.HAL_JSON_VALUE)
     public ResponseEntity<EntityModel<ProductoDTO>> obtenerProductoCatalogo(@PathVariable Integer idProducto) {
-        try {
-            ProductoDTO productoDTO = productoService.obtenerProductoPorId(idProducto);
-            return ResponseEntity.ok(assembler.toModel(productoDTO));
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().build();
-        }
+        return productoService.obtenerProductoActivoPorId(idProducto)
+                .map(assembler::toModel)
+                .map(ResponseEntity::ok)
+                .orElseGet(() -> ResponseEntity.notFound().build());
     }
 
     @Operation(summary = "Agregar producto al catálogo")
@@ -55,6 +54,8 @@ public class CatalogoController {
         try {
             ProductoDTO guardado = productoService.crearProducto(productoDTO);
             return ResponseEntity.ok(assembler.toModel(guardado));
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().build();
         }
@@ -67,6 +68,8 @@ public class CatalogoController {
         try {
             ProductoDTO actualizado = productoService.actualizarProducto(idProducto, productoDTO);
             return ResponseEntity.ok(assembler.toModel(actualizado));
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().build();
         }

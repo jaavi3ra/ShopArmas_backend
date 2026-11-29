@@ -1,5 +1,7 @@
 package com.shoparmas.gta.controller;
 
+import com.shoparmas.gta.security.UsuarioPrincipal;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.MediaTypes;
@@ -34,13 +36,10 @@ public class VentaController {
 
     @Operation(summary = "Obtener venta por ID")
     @GetMapping(value = "/{idVenta}", produces = MediaTypes.HAL_JSON_VALUE)
-    public ResponseEntity<EntityModel<VentaDTO>> obtenerVentaPorId(@PathVariable Integer idVenta) {
-        try {
-            VentaDTO ventaDTO = ventaService.obtenerVentaPorId(idVenta);
-            return ResponseEntity.ok(assembler.toModel(ventaDTO));
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().build();
-        }
+    public ResponseEntity<EntityModel<VentaDTO>> obtenerVentaPorId(@PathVariable Integer idVenta,
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
+        VentaDTO ventaDTO = ventaService.obtenerVentaPorId(idVenta, principal.perfil().idUsuario());
+        return ResponseEntity.ok(assembler.toModel(ventaDTO));
     }
 
     @Operation(summary = "Crear nueva venta")

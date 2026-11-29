@@ -1,5 +1,8 @@
 package com.shoparmas.gta.service;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.transaction.annotation.Transactional;
 import com.shoparmas.gta.DTO.DetalleVentaDTO;
 import com.shoparmas.gta.model.DetalleVenta;
 
@@ -34,8 +37,10 @@ public class DetalleVentaService {
         return dto;
     }
 
-    public DetalleVentaDTO obtenerDetalleVentaPorId(Integer idDetalleVenta) {
-        DetalleVenta detalleVenta = buscarDetalleVenta(idDetalleVenta);
+    @Transactional(readOnly = true)
+    public DetalleVentaDTO obtenerDetalleVentaPorId(Integer idDetalleVenta, Integer idUsuario) {
+        DetalleVenta detalleVenta = detalleVentaRepository.findByIdDetalleVentaAndVenta_Usuario_IdUsuario(idDetalleVenta, idUsuario)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "DetalleVenta no encontrado con ID: " + idDetalleVenta));
         return convertirADTO(detalleVenta);
     }
 

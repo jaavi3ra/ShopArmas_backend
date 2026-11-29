@@ -1,6 +1,7 @@
 package com.shoparmas.gta.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +32,11 @@ public class EstadoArmaController {
 
     @Autowired
     private EstadoArmaAssembler assembler;
+
+    @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
+    public CollectionModel<EntityModel<EstadoArmaDTO>> listarEstadoArma() {
+        return assembler.toCollectionModel(estadoArmaService.listarEstadoArma());
+    }
 
     @Operation(summary = "Obtener estado de arma por ID")
     @GetMapping(value = "/{idEstadoArma}", produces = MediaTypes.HAL_JSON_VALUE)

@@ -2,6 +2,9 @@ package com.shoparmas.gta.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.hateoas.EntityModel;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.security.authentication.BadCredentialsException;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -11,7 +14,11 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.shoparmas.gta.DTO.LoginRespuesta;
+import com.shoparmas.gta.DTO.LoginSolicitud;
 import com.shoparmas.gta.DTO.UsuarioDTO;
+import com.shoparmas.gta.security.JwtService;
+import com.shoparmas.gta.security.UsuarioDetailsService;
 import com.shoparmas.gta.assembler.LoginAssembler;
 import com.shoparmas.gta.service.UsuarioService;
 
@@ -30,16 +37,21 @@ public class LoginController {
     @Autowired
     private LoginAssembler assembler;
 
+    @Autowired
+    private UsuarioDetailsService identidades;
+
+    @Autowired
+    private JwtService jwtService;
+
     @Operation(summary = "Iniciar sesión de usuario")
-    @PostMapping(produces = MediaTypes.HAL_JSON_VALUE)
-    public ResponseEntity<EntityModel<UsuarioDTO>> login(@Valid @RequestBody UsuarioDTO usuarioDTO) {
+    @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE, produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<LoginRespuesta> login(@Valid @RequestBody LoginSolicitud solicitud) {
         try {
-            UsuarioDTO resultado = (usuarioDTO.getIdUsuario() != null)
-                    ? usuarioService.obtenerUsuarioPorId(usuarioDTO.getIdUsuario())
-                    : usuarioDTO;
-            return ResponseEntity.ok(assembler.toModel(resultado));
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().build();
+            var principal = identidades.autenticar(solicitud.correo(), solicitud.contrasena());
+            return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                    .body(jwtService.emitir(principal));
+        } catch (BadCredentialsException e) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
     }
 

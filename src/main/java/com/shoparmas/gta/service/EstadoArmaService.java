@@ -20,6 +20,13 @@ public class EstadoArmaService {
                 .orElseThrow(() -> new RuntimeException("Estado de arma no encontrado con ID: " + idEstadoArma));
     }
 
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public java.util.List<EstadoArmaDTO> listarEstadoArma() {
+        return estadoArmaRepository.findAll().stream()
+                .map(this::convertirADTO)
+                .toList();
+    }
+
     private EstadoArmaDTO convertirADTO(EstadoArma estadoArma) {
         EstadoArmaDTO dto = new EstadoArmaDTO();
 

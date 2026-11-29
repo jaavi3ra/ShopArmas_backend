@@ -1,6 +1,7 @@
 package com.shoparmas.gta.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.http.ResponseEntity;
@@ -31,6 +32,11 @@ public class SubcategoriaController {
 
     @Autowired
     private SubcategoriaAssembler assembler;
+
+    @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
+    public CollectionModel<EntityModel<SubcategoriaDTO>> listarSubcategoria() {
+        return assembler.toCollectionModel(subcategoriaService.listarSubcategoria());
+    }
 
     @Operation(summary = "Obtener subcategoría por ID")
     @GetMapping(value = "/{idSubcategoria}", produces = MediaTypes.HAL_JSON_VALUE)

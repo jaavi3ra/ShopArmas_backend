@@ -1,5 +1,8 @@
 package com.shoparmas.gta.controller;
 
+import org.springframework.hateoas.CollectionModel;
+import com.shoparmas.gta.security.UsuarioPrincipal;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.MediaTypes;
@@ -31,38 +34,37 @@ public class FavoritoController {
     @Autowired
     private FavoritoAssembler assembler;
 
+    @Operation(summary = "Listar mis favoritos")
+    @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<CollectionModel<EntityModel<FavoritoDTO>>> listarFavoritos(
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
+        var favoritos = favoritoService.listarFavoritos(principal.perfil().idUsuario());
+        return ResponseEntity.ok(assembler.toCollectionModel(favoritos));
+    }
+
     @Operation(summary = "Obtener favorito por usuario y producto")
     @GetMapping(value = "/usuario/{idUsuario}/producto/{idProducto}", produces = MediaTypes.HAL_JSON_VALUE)
     public ResponseEntity<EntityModel<FavoritoDTO>> obtenerFavorito(@PathVariable Integer idUsuario,
-            @PathVariable Integer idProducto) {
-        try {
-            FavoritoDTO favoritoDTO = favoritoService.obtenerFavoritoPorId(idUsuario, idProducto);
-            return ResponseEntity.ok(assembler.toModel(favoritoDTO));
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().build();
-        }
+            @PathVariable Integer idProducto,
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
+        FavoritoDTO favoritoDTO = favoritoService.obtenerFavoritoPorId(idUsuario, idProducto, principal.perfil().idUsuario());
+        return ResponseEntity.ok(assembler.toModel(favoritoDTO));
     }
 
     @Operation(summary = "Agregar producto a favoritos")
     @PostMapping(produces = MediaTypes.HAL_JSON_VALUE)
-    public ResponseEntity<EntityModel<FavoritoDTO>> agregarFavorito(@Valid @RequestBody FavoritoDTO favoritoDTO) {
-        try {
-            FavoritoDTO creado = favoritoService.crearFavorito(favoritoDTO);
-            return ResponseEntity.ok(assembler.toModel(creado));
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().build();
-        }
+    public ResponseEntity<EntityModel<FavoritoDTO>> agregarFavorito(@Valid @RequestBody FavoritoDTO favoritoDTO,
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
+        FavoritoDTO creado = favoritoService.crearFavorito(favoritoDTO, principal.perfil().idUsuario());
+        return ResponseEntity.ok(assembler.toModel(creado));
     }
 
     @Operation(summary = "Eliminar producto de favoritos")
     @DeleteMapping(value = "/usuario/{idUsuario}/producto/{idProducto}")
     public ResponseEntity<Void> eliminarFavorito(@PathVariable Integer idUsuario,
-            @PathVariable Integer idProducto) {
-        try {
-            favoritoService.eliminarFavorito(idUsuario, idProducto);
-            return ResponseEntity.noContent().build();
-        } catch (RuntimeException e) {
-            return ResponseEntity.badRequest().build();
-        }
+            @PathVariable Integer idProducto,
+            @AuthenticationPrincipal UsuarioPrincipal principal) {
+        favoritoService.eliminarFavorito(idUsuario, idProducto, principal.perfil().idUsuario());
+        return ResponseEntity.noContent().build();
     }
 }

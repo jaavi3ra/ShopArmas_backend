@@ -8,6 +8,11 @@ services:
       - "${PORT:-8080}:8080"
     environment:
       PORT: 8080
+      JWT_SECRET: ${JWT_SECRET:-}
+      JWT_ISSUER: ${JWT_ISSUER:-}
+      JWT_AUDIENCE: ${JWT_AUDIENCE:-}
+      JWT_ACCESS_TTL: "${JWT_ACCESS_TTL:-60m}"
+      SHOPARMAS_CATALOG_CORS_ORIGINS: "${SHOPARMAS_CATALOG_CORS_ORIGINS:-http://localhost:5173,http://127.0.0.1:5173}"
       DB_URL: ${DB_URL}
       DB_DIRECT_URL: ${DB_DIRECT_URL:-${DB_URL}}
       DB_USERNAME: ${DB_USERNAME}

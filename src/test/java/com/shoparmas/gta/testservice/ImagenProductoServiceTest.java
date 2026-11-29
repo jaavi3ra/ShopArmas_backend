@@ -1,5 +1,13 @@
 package com.shoparmas.gta.testservice;
 
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verifyNoInteractions;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
+import com.shoparmas.gta.repository.ProductoRepository;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -27,6 +35,48 @@ class ImagenProductoServiceTest {
 
     @Mock
     private ImagenProductoRepository imagenProductoRepository;
+
+    @Mock
+    private ProductoRepository productos;
+
+    @Mock
+    private com.shoparmas.gta.service.ArchivosImagenProducto archivos;
+    @Mock
+    private com.shoparmas.gta.service.ConvertioService convertio;
+
+    @Test
+    void noConvierteCuandoElProductoNoExiste() {
+        var archivo = new org.springframework.mock.web.MockMultipartFile("archivo", new byte[] { 1 });
+        when(productos.findById(999)).thenReturn(Optional.empty());
+
+        var fallo = assertThrows(ResponseStatusException.class, () -> service.subirArchivo(999, null, false, archivo));
+
+        assertEquals(HttpStatus.NOT_FOUND, fallo.getStatusCode());
+        verifyNoInteractions(archivos, convertio, imagenProductoRepository);
+    }
+
+    @Test
+    void eliminaBmpSiFallaLaPersistencia() {
+        var archivo = new org.springframework.mock.web.MockMultipartFile("archivo", new byte[] { 1 });
+        byte[] webp = { 1 };
+        byte[] bmp = { 2 };
+        String url = "/api/v1/imagen-producto/archivo/recién-creado.bmp";
+        when(productos.findById(7)).thenReturn(Optional.of(Producto.builder().idProducto(7).build()));
+        when(archivos.leerWebp(archivo)).thenReturn(webp);
+        when(convertio.convertir(webp)).thenReturn(bmp);
+        when(archivos.guardarBmp(bmp)).thenReturn(url);
+        when(imagenProductoRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("Prueba"));
+
+        org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
+        try {
+            assertThrows(DataIntegrityViolationException.class, () -> service.subirArchivo(7, null, false, archivo));
+            org.springframework.transaction.support.TransactionSynchronizationManager.getSynchronizations().forEach(
+                    s -> s.afterCompletion(org.springframework.transaction.support.TransactionSynchronization.STATUS_ROLLED_BACK));
+            verify(archivos).eliminar(url);
+        } finally {
+            org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
 
     @InjectMocks
     private ImagenProductoService service;
@@ -62,7 +112,7 @@ class ImagenProductoServiceTest {
     void eliminarImagenProducto_DeberiaEliminarEntidadExistente() {
         // GIVEN
         ImagenProducto entity = entidadExistente();
-        when(imagenProductoRepository.findById(7)).thenReturn(Optional.of(entity));
+        when(imagenProductoRepository.bloquearPorId(7)).thenReturn(Optional.of(entity));
 
         // WHEN
         service.eliminarImagenProducto(7);
@@ -76,6 +126,9 @@ class ImagenProductoServiceTest {
         // GIVEN
         ImagenProductoDTO solicitud = new ImagenProductoDTO();
         solicitud.setUrlImagen("https://example.test/nueva.png");
+        Producto producto = entidadExistente().getProducto();
+        solicitud.setIdProducto(producto.getIdProducto());
+        when(productos.findById(producto.getIdProducto())).thenReturn(Optional.of(producto));
         DataIntegrityViolationException rechazo = new DataIntegrityViolationException("Restricción de integridad");
         when(imagenProductoRepository.save(any(ImagenProducto.class))).thenThrow(rechazo);
 
@@ -92,10 +145,15 @@ class ImagenProductoServiceTest {
     void actualizarImagenProducto_DeberiaGuardarCambios() {
         // GIVEN
         ImagenProducto entity = entidadExistente();
-        when(imagenProductoRepository.findById(7)).thenReturn(Optional.of(entity));
+        when(imagenProductoRepository.bloquearPorId(7)).thenReturn(Optional.of(entity));
         ImagenProductoDTO solicitud = new ImagenProductoDTO();
         solicitud.setUrlImagen("https://example.test/nueva.png");
-        when(imagenProductoRepository.save(entity)).thenReturn(entity);
+        Producto anterior = entity.getProducto();
+        when(imagenProductoRepository.save(entity)).thenAnswer(llamada -> {
+            ImagenProducto imagen = llamada.getArgument(0);
+            assertSame(anterior, imagen.getProducto());
+            return imagen;
+        });
 
         // WHEN
         ImagenProductoDTO resultado = service.actualizarImagenProducto(7, solicitud);
@@ -104,6 +162,65 @@ class ImagenProductoServiceTest {
         verify(imagenProductoRepository).save(entity);
         assertEquals(7, resultado.getIdImagen());
         assertEquals("https://example.test/nueva.png", resultado.getUrlImagen());
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void guardaProductoResueltoAlCrearOEditar(boolean editar) {
+        Producto producto = new Producto();
+        producto.setIdProducto(42);
+        ImagenProductoDTO solicitud = new ImagenProductoDTO();
+        solicitud.setIdProducto(42);
+        when(productos.findById(42)).thenReturn(Optional.of(producto));
+        if (editar) {
+            when(imagenProductoRepository.bloquearPorId(7)).thenReturn(Optional.of(entidadExistente()));
+        }
+        when(imagenProductoRepository.save(any(ImagenProducto.class))).thenAnswer(llamada -> {
+            ImagenProducto imagen = llamada.getArgument(0);
+            assertSame(producto, imagen.getProducto());
+            return imagen;
+        });
+
+        var respuesta = editar ? service.actualizarImagenProducto(7, solicitud)
+                : service.crearImagenProducto(solicitud);
+
+        assertEquals(42, respuesta.getIdProducto());
+        verify(imagenProductoRepository).save(any(ImagenProducto.class));
+    }
+
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(ints = {0, -1})
+    void rechazaProductoAusenteOInvalidoAlCrear(Integer idProducto) {
+        ImagenProductoDTO solicitud = new ImagenProductoDTO();
+        solicitud.setIdProducto(idProducto);
+
+        var error = assertThrows(ResponseStatusException.class, () -> service.crearImagenProducto(solicitud));
+
+        assertEquals(HttpStatus.BAD_REQUEST, error.getStatusCode());
+        verifyNoInteractions(imagenProductoRepository, productos);
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void rechazaProductoInexistenteAlCrearOEditar(boolean editar) {
+        ImagenProductoDTO solicitud = new ImagenProductoDTO();
+        solicitud.setIdProducto(42);
+        if (editar) {
+            when(imagenProductoRepository.bloquearPorId(7)).thenReturn(Optional.of(entidadExistente()));
+        }
+
+        var error = assertThrows(ResponseStatusException.class, () -> {
+            if (editar) {
+                service.actualizarImagenProducto(7, solicitud);
+            } else {
+                service.crearImagenProducto(solicitud);
+            }
+        });
+
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
+        verify(productos).findById(42);
+        verify(imagenProductoRepository, never()).save(any(ImagenProducto.class));
     }
 
     private ImagenProducto entidadExistente() {

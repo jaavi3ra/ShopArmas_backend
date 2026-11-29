@@ -3,6 +3,8 @@ package com.shoparmas.gta.controller;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.MediaTypes;
+import org.springframework.http.MediaType;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,7 +15,9 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.shoparmas.gta.DTO.PerfilRespuesta;
 import com.shoparmas.gta.DTO.UsuarioDTO;
+import com.shoparmas.gta.security.UsuarioPrincipal;
 import com.shoparmas.gta.assembler.UsuarioAssembler;
 import com.shoparmas.gta.service.UsuarioService;
 
@@ -31,6 +35,13 @@ public class UsuarioController {
 
     @Autowired
     private UsuarioAssembler assembler;
+
+    @Operation(summary = "Obtener perfil autenticado")
+    @GetMapping(value = "/me", produces = MediaType.APPLICATION_JSON_VALUE)
+    public ResponseEntity<PerfilRespuesta> perfil(@AuthenticationPrincipal UsuarioPrincipal usuario) {
+        return ResponseEntity.ok().cacheControl(org.springframework.http.CacheControl.noStore())
+                .body(usuario.perfil());
+    }
 
     @Operation(summary = "Obtener usuario por ID")
     @GetMapping(value = "/{idUsuario}", produces = MediaTypes.HAL_JSON_VALUE)

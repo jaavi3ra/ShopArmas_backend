@@ -23,4 +23,7 @@ public class ProductoDTO {
     private Boolean esDrop;
     private LocalDateTime fechaRegistro;
     private Boolean activo;
+    private java.util.List<String> imagenes;
+    @com.fasterxml.jackson.annotation.JsonInclude(com.fasterxml.jackson.annotation.JsonInclude.Include.NON_NULL)
+    private String revision;
 }

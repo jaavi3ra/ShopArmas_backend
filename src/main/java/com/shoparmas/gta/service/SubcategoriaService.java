@@ -17,6 +17,13 @@ public class SubcategoriaService {
                 .orElseThrow(() -> new RuntimeException("Subcategoría no encontrada con ID: " + idSubcategoria));
     }
 
+    @org.springframework.transaction.annotation.Transactional(readOnly = true)
+    public java.util.List<SubcategoriaDTO> listarSubcategoria() {
+        return subcategoriaRepository.findAll().stream()
+                .map(this::convertirADTO)
+                .toList();
+    }
+
     private SubcategoriaDTO convertirADTO(Subcategoria subcategoria) {
         SubcategoriaDTO dto = new SubcategoriaDTO();
 

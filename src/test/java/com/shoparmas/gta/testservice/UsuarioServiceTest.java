@@ -13,12 +13,16 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
+import org.mockito.Spy;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import com.shoparmas.gta.config.SecurityConfig;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.dao.DataIntegrityViolationException;
 
 import com.shoparmas.gta.DTO.UsuarioDTO;
 import com.shoparmas.gta.model.Rol;
 import com.shoparmas.gta.model.Usuario;
+import com.shoparmas.gta.repository.RolRepository;
 import com.shoparmas.gta.repository.UsuarioRepository;
 import com.shoparmas.gta.service.UsuarioService;
 
@@ -27,6 +31,12 @@ class UsuarioServiceTest {
 
     @Mock
     private UsuarioRepository usuarioRepository;
+
+    @Mock
+    private RolRepository rolRepository;
+
+    @Spy
+    private PasswordEncoder passwordEncoder = new SecurityConfig().passwordEncoder();
 
     @InjectMocks
     private UsuarioService service;

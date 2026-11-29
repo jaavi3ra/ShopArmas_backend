@@ -1,6 +1,12 @@
 package com.shoparmas.gta.controller;
 
+import org.springframework.web.server.ResponseStatusException;
+import org.springframework.core.io.Resource;
+import org.springframework.http.MediaType;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.MediaTypes;
 import org.springframework.http.ResponseEntity;
@@ -32,6 +38,11 @@ public class ImagenProductoController {
     @Autowired
     private ImagenProductoAssembler assembler;
 
+    @GetMapping(value = "/producto/{idProducto}", produces = MediaTypes.HAL_JSON_VALUE)
+    public CollectionModel<EntityModel<ImagenProductoDTO>> listarImagenProducto(@PathVariable Integer idProducto) {
+        return assembler.toCollectionModel(imagenProductoService.listarImagenProducto(idProducto));
+    }
+
     @Operation(summary = "Obtener imagen de producto por ID")
     @GetMapping(value = "/{idImagen}", produces = MediaTypes.HAL_JSON_VALUE)
     public ResponseEntity<EntityModel<ImagenProductoDTO>> obtenerImagenProductoPorId(@PathVariable Integer idImagen) {
@@ -43,6 +54,27 @@ public class ImagenProductoController {
         }
     }
 
+    @PostMapping(value = "/archivo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
+            produces = MediaTypes.HAL_JSON_VALUE)
+    public ResponseEntity<?> subirArchivo(@RequestParam Integer idProducto,
+            @RequestParam(required = false) Integer idImagen,
+            @RequestParam(defaultValue = "false") boolean imagenPrincipal,
+            @RequestParam MultipartFile archivo) {
+        try {
+            return ResponseEntity.ok(assembler.toModel(imagenProductoService.subirArchivo(idProducto, idImagen, imagenPrincipal, archivo)));
+        } catch (ResponseStatusException e) {
+            var problema = org.springframework.http.ProblemDetail.forStatusAndDetail(e.getStatusCode(), e.getReason());
+            problema.setProperty("codigo", "CARGA_IMAGEN");
+            return ResponseEntity.status(e.getStatusCode()).contentType(MediaType.APPLICATION_PROBLEM_JSON).body(problema);
+        }
+    }
+
+    @GetMapping(value = "/archivo/{nombre}", produces = "image/bmp")
+    public ResponseEntity<Resource> obtenerArchivo(@PathVariable String nombre) {
+        return ResponseEntity.ok().contentType(MediaType.parseMediaType("image/bmp"))
+                .body(imagenProductoService.obtenerArchivo(nombre));
+    }
+
     @Operation(summary = "Crear nueva imagen de producto")
     @PostMapping(produces = MediaTypes.HAL_JSON_VALUE)
     public ResponseEntity<EntityModel<ImagenProductoDTO>> crearImagenProducto(
@@ -50,6 +82,8 @@ public class ImagenProductoController {
         try {
             ImagenProductoDTO creada = imagenProductoService.crearImagenProducto(imagenProductoDTO);
             return ResponseEntity.ok(assembler.toModel(creada));
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().build();
         }
@@ -62,6 +96,8 @@ public class ImagenProductoController {
         try {
             ImagenProductoDTO actualizada = imagenProductoService.actualizarImagenProducto(idImagen, imagenProductoDTO);
             return ResponseEntity.ok(assembler.toModel(actualizada));
+        } catch (ResponseStatusException e) {
+            throw e;
         } catch (RuntimeException e) {
             return ResponseEntity.badRequest().build();
         }

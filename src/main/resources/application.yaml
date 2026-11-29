@@ -2,10 +2,17 @@ server:
   port: "${PORT:8080}"
 
 spring:
+  servlet:
+    multipart:
+      max-file-size: "${IMAGE_MAX_FILE_SIZE:5MB}"
+      max-request-size: "${IMAGE_MAX_REQUEST_SIZE:6MB}"
   application:
     name: gta
   profiles:
     default: dev
+    group:
+      local: dev
+      render: dev
 
   datasource:
     driver-class-name: org.postgresql.Driver
@@ -27,8 +34,19 @@ spring:
       naming:
         physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
 
+shoparmas:
+  jwt:
+    secret: "${JWT_SECRET}"
+    issuer: "${JWT_ISSUER}"
+    audience: "${JWT_AUDIENCE}"
+    access-ttl: "${JWT_ACCESS_TTL:60m}"
+
+# En Render establecer SPRINGDOC_SWAGGER_UI_ENABLED y SPRINGDOC_API_DOCS_ENABLED en false.
 springdoc:
+  api-docs:
+    enabled: false
   swagger-ui:
+    enabled: false
     path: /swagger-ui.html
     tags-sorter: alpha
     operations-sorter: method
@@ -66,3 +84,17 @@ spring:
     url: "${TEST_DB_DIRECT_URL:${TEST_DB_URL}}"
     user: "${TEST_DB_DIRECT_USERNAME:${TEST_DB_USERNAME}}"
     password: "${TEST_DB_DIRECT_PASSWORD:${TEST_DB_PASSWORD}}"
+
+
+---
+
+spring:
+  config:
+    activate:
+      on-profile: "local & !render"
+
+springdoc:
+  api-docs:
+    enabled: "${SPRINGDOC_API_DOCS_ENABLED:true}"
+  swagger-ui:
+    enabled: "${SPRINGDOC_SWAGGER_UI_ENABLED:true}"

@@ -1,5 +1,7 @@
 package com.shoparmas.gta.testservice;
 
+import org.springframework.http.HttpStatus;
+import org.springframework.web.server.ResponseStatusException;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -36,10 +38,10 @@ class DetalleVentaServiceTest {
     void obtenerDetalleVentaPorId_DeberiaMapearEntidad() {
         // GIVEN
         DetalleVenta entity = entidadExistente();
-        when(detalleVentaRepository.findById(7)).thenReturn(Optional.of(entity));
+        when(detalleVentaRepository.findByIdDetalleVentaAndVenta_Usuario_IdUsuario(7, 21)).thenReturn(Optional.of(entity));
 
         // WHEN
-        DetalleVentaDTO resultado = service.obtenerDetalleVentaPorId(7);
+        DetalleVentaDTO resultado = service.obtenerDetalleVentaPorId(7, 21);
 
         // THEN
         assertEquals(7, resultado.getIdDetalleVenta());
@@ -51,13 +53,13 @@ class DetalleVentaServiceTest {
     @Test
     void obtenerDetalleVentaPorId_DeberiaFallarSiNoExiste() {
         // GIVEN
-        when(detalleVentaRepository.findById(7)).thenReturn(Optional.empty());
+        when(detalleVentaRepository.findByIdDetalleVentaAndVenta_Usuario_IdUsuario(7, 21)).thenReturn(Optional.empty());
 
         // WHEN
-        RuntimeException error = assertThrows(RuntimeException.class, () -> service.obtenerDetalleVentaPorId(7));
+        ResponseStatusException error = assertThrows(ResponseStatusException.class, () -> service.obtenerDetalleVentaPorId(7, 21));
 
         // THEN
-        assertEquals("Detalle de venta no encontrado con ID: 7", error.getMessage());
+        assertEquals(HttpStatus.NOT_FOUND, error.getStatusCode());
     }
 
     @Test
