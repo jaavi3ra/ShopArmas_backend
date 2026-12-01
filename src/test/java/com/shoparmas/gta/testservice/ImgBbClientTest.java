@@ -50,6 +50,14 @@ class ImgBbClientTest {
         assertTrue(solicitud.get().contains(new String(WEBP, StandardCharsets.ISO_8859_1)));
     }
 
+    @Test
+    void extraeDisplayUrlCuandoUrlPrincipalNoViene() {
+        responder(200, """
+                {"success":true,"data":{"display_url":"https://i.ibb.co/display.webp"}}
+                """);
+        assertEquals("https://i.ibb.co/display.webp", cliente(CLAVE, Duration.ofSeconds(5)).subir(WEBP));
+    }
+
     @ParameterizedTest
     @CsvSource(delimiter = '|', textBlock = """
             400 | {"error":"clave-sintetica"}

@@ -56,6 +56,37 @@ class ImagenProductoServiceTest {
     }
 
     @Test
+    void subirArchivo_DeberiaSubirAImgBbYGuardarUrlImagen() {
+        // GIVEN
+        byte[] webp = { 'R', 'I', 'F', 'F', 4, 0, 0, 0, 'W', 'E', 'B', 'P' };
+        var archivo = new org.springframework.mock.web.MockMultipartFile("archivo", "arma.webp", "image/webp", webp);
+        Producto producto = Producto.builder().idProducto(12).build();
+        String urlEsperada = "https://i.ibb.co/arma.webp";
+        when(productos.findById(12)).thenReturn(Optional.of(producto));
+        when(archivos.leerWebp(archivo)).thenReturn(webp);
+        when(imgBb.subir(webp)).thenReturn(urlEsperada);
+        when(imagenProductoRepository.saveAndFlush(any(ImagenProducto.class))).thenAnswer(llamada -> {
+            ImagenProducto entidad = llamada.getArgument(0);
+            entidad.setIdImagen(33);
+            return entidad;
+        });
+
+        // WHEN
+        ImagenProductoDTO resultado = service.subirArchivo(12, null, true, archivo);
+
+        // THEN
+        var captor = org.mockito.ArgumentCaptor.forClass(ImagenProducto.class);
+        verify(imagenProductoRepository).saveAndFlush(captor.capture());
+        assertSame(producto, captor.getValue().getProducto());
+        assertEquals(urlEsperada, captor.getValue().getUrlImagen());
+        assertEquals(true, captor.getValue().getImagenPrincipal());
+        assertEquals(33, resultado.getIdImagen());
+        assertEquals(12, resultado.getIdProducto());
+        assertEquals(urlEsperada, resultado.getUrlImagen());
+        assertEquals(true, resultado.getImagenPrincipal());
+    }
+
+    @Test
     void registraLaCargaNoConfirmadaSiFallaLaPersistencia() {
         var archivo = new org.springframework.mock.web.MockMultipartFile("archivo", new byte[] { 1 });
         byte[] webp = { 1 };

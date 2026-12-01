@@ -71,11 +71,15 @@ public class ProductoService {
     private List<ProductoDTO> conImagenes(List<Producto> entidades) {
         var productos = entidades.stream().map(this::convertirADTO).toList();
         if (productos.isEmpty()) return productos;
-        var ids = productos.stream().map(ProductoDTO::getIdProducto).toList();
+        var ids = productos.stream().map(ProductoDTO::getIdProducto).filter(java.util.Objects::nonNull).toList();
         var imagenes = new java.util.HashMap<Integer, List<String>>();
-        for (var imagen : imagenProductoRepository.findByProducto_IdProductoInOrderByImagenPrincipalDescIdImagenAsc(ids)) {
-            imagenes.computeIfAbsent(imagen.getProducto().getIdProducto(), id -> new java.util.ArrayList<>())
-                    .add(imagen.getUrlImagen());
+        if (!ids.isEmpty()) {
+            for (var imagen : imagenProductoRepository.findByProducto_IdProductoInOrderByImagenPrincipalDescIdImagenAsc(ids)) {
+                if (imagen.getProducto() != null && imagen.getProducto().getIdProducto() != null && imagen.getUrlImagen() != null) {
+                    imagenes.computeIfAbsent(imagen.getProducto().getIdProducto(), id -> new java.util.ArrayList<>())
+                            .add(imagen.getUrlImagen());
+                }
+            }
         }
         productos.forEach(producto -> producto.setImagenes(imagenes.getOrDefault(producto.getIdProducto(), List.of())));
         return productos;
@@ -91,9 +95,12 @@ public class ProductoService {
         });
     }
 
+    @Transactional(readOnly = true)
     public ProductoDTO obtenerProductoPorId(Integer idProducto) {
         Producto producto = buscarProducto(idProducto);
         var dto = convertirADTO(producto);
+        dto.setImagenes(imagenProductoRepository.findByProducto_IdProductoOrderByImagenPrincipalDescIdImagenAsc(idProducto)
+                .stream().map(com.shoparmas.gta.model.ImagenProducto::getUrlImagen).toList());
         dto.setRevision(producto.getRevision());
         return dto;
     }

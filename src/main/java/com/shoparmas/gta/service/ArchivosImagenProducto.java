@@ -44,8 +44,9 @@ public class ArchivosImagenProducto {
             throw new ResponseStatusException(HttpStatus.PAYLOAD_TOO_LARGE, "La imagen supera el tamaño permitido");
         }
         String nombre = archivo.getOriginalFilename();
-        if (nombre == null || !nombre.toLowerCase(Locale.ROOT).endsWith(".webp")
-                || !"image/webp".equalsIgnoreCase(archivo.getContentType())) {
+        boolean nombreValido = nombre != null && (nombre.toLowerCase(Locale.ROOT).endsWith(".webp")
+                || "blob".equalsIgnoreCase(nombre));
+        if (!nombreValido || !"image/webp".equalsIgnoreCase(archivo.getContentType())) {
             throw new ResponseStatusException(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "Se requiere un archivo WEBP");
         }
         try {

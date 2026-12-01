@@ -30,6 +30,16 @@ class ArchivosImagenProductoTest {
     }
 
     @Test
+    void aceptaWebpValidoDesdeBlob() {
+        var archivos = new ArchivosImagenProducto(ruta.toString(), DataSize.ofMegabytes(1));
+        byte[] webp = java.util.Base64.getDecoder()
+                .decode("UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAwA0JaQAA3AA/vuUAAA=");
+        var archivo = new MockMultipartFile("archivo", "blob", "image/webp", webp);
+
+        assertArrayEquals(webp, archivos.leerWebp(archivo));
+    }
+
+    @Test
     void validaGuardaSirveYEliminaBmp() throws Exception {
         var archivos = new ArchivosImagenProducto(ruta.toString(), DataSize.ofMegabytes(1));
         assertThrows(ResponseStatusException.class, () -> archivos.guardarBmp(new byte[60]));

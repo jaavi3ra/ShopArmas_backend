@@ -5,6 +5,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.hateoas.CollectionModel;
 import org.springframework.hateoas.EntityModel;
 import org.springframework.hateoas.MediaTypes;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -34,13 +35,13 @@ public class CatalogoController {
     private CatalogoAssembler assembler;
 
     @Operation(summary = "Listar todos los productos del catálogo")
-    @GetMapping(produces = MediaTypes.HAL_JSON_VALUE)
+    @GetMapping(produces = { MediaTypes.HAL_JSON_VALUE, MediaType.APPLICATION_JSON_VALUE })
     public ResponseEntity<CollectionModel<EntityModel<ProductoDTO>>> listarProductosCatalogo() {
         return ResponseEntity.ok(assembler.toCollectionModel(productoService.listarProductosActivos()));
     }
 
     @Operation(summary = "Obtener producto del catálogo por ID")
-    @GetMapping(value = "/{idProducto}", produces = MediaTypes.HAL_JSON_VALUE)
+    @GetMapping(value = "/{idProducto}", produces = { MediaTypes.HAL_JSON_VALUE, MediaType.APPLICATION_JSON_VALUE })
     public ResponseEntity<EntityModel<ProductoDTO>> obtenerProductoCatalogo(@PathVariable Integer idProducto) {
         return productoService.obtenerProductoActivoPorId(idProducto)
                 .map(assembler::toModel)

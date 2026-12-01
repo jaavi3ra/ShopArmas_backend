@@ -35,6 +35,10 @@ spring:
         physical-strategy: org.hibernate.boot.model.naming.PhysicalNamingStrategyStandardImpl
 
 shoparmas:
+  images:
+    imgbb-url: "${IMGBB_URL:https://api.imgbb.com}"
+    imgbb-api-key: "${IMGBB_API_KEY:}"
+    imgbb-timeout: "${IMGBB_TIMEOUT:15s}"
   jwt:
     secret: "${JWT_SECRET}"
     issuer: "${JWT_ISSUER}"

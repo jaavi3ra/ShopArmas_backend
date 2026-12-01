@@ -55,11 +55,11 @@ public class ImagenProductoController {
     }
 
     @PostMapping(value = "/archivo", consumes = MediaType.MULTIPART_FORM_DATA_VALUE,
-            produces = MediaTypes.HAL_JSON_VALUE)
-    public ResponseEntity<?> subirArchivo(@RequestParam Integer idProducto,
-            @RequestParam(required = false) Integer idImagen,
-            @RequestParam(defaultValue = "false") boolean imagenPrincipal,
-            @RequestParam MultipartFile archivo) {
+            produces = { MediaTypes.HAL_JSON_VALUE, MediaType.APPLICATION_JSON_VALUE })
+    public ResponseEntity<?> subirArchivo(@RequestParam("idProducto") Integer idProducto,
+            @RequestParam(value = "idImagen", required = false) Integer idImagen,
+            @RequestParam(value = "imagenPrincipal", defaultValue = "false") boolean imagenPrincipal,
+            @RequestParam("archivo") MultipartFile archivo) {
         try {
             return ResponseEntity.ok(assembler.toModel(imagenProductoService.subirArchivo(idProducto, idImagen, imagenPrincipal, archivo)));
         } catch (ResponseStatusException e) {

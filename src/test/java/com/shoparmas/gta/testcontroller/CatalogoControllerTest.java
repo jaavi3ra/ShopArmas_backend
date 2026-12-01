@@ -60,7 +60,12 @@ class CatalogoControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(header().string("Access-Control-Allow-Origin", "http://localhost:5173"))
                 .andExpect(jsonPath("$._embedded.productoDTOList[0].idProducto").value(12))
+                .andExpect(jsonPath("$._embedded.productoDTOList[0].imagenes[0]").value("https://i.ibb.co/arma.webp"))
                 .andExpect(jsonPath("$._links.self.href").exists());
+
+        mvc.perform(get("/api/v1/catalogo").accept("application/json"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$._embedded.productoDTOList[0].imagenes[0]").value("https://i.ibb.co/arma.webp"));
     }
 
     @Test
@@ -81,6 +86,7 @@ class CatalogoControllerTest {
         mvc.perform(get("/api/v1/catalogo/12").accept("application/hal+json"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.slug").value("producto-ejemplo"))
+                .andExpect(jsonPath("$.imagenes[0]").value("https://i.ibb.co/arma.webp"))
                 .andExpect(jsonPath("$._links.self.href").exists());
 
         mvc.perform(get("/api/v1/catalogo/13")).andExpect(status().isNotFound());
@@ -96,6 +102,7 @@ class CatalogoControllerTest {
         ProductoDTO producto = new ProductoDTO();
         producto.setIdProducto(12);
         producto.setSlug("producto-ejemplo");
+        producto.setImagenes(List.of("https://i.ibb.co/arma.webp"));
         return producto;
     }
 }

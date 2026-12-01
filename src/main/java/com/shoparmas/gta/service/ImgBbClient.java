@@ -1,5 +1,6 @@
 package com.shoparmas.gta.service;
 
+import com.fasterxml.jackson.annotation.JsonProperty;
 import java.net.URI;
 import java.time.Duration;
 import java.util.concurrent.TimeoutException;
@@ -27,8 +28,8 @@ public class ImgBbClient {
 
     public ImgBbClient(WebClient.Builder builder,
             @Value("${shoparmas.images.imgbb-url:https://api.imgbb.com}") String baseUrl,
-            @Value("${IMGBB_API_KEY:}") String clave,
-            @Value("${IMGBB_TIMEOUT:15s}") Duration timeout) {
+            @Value("${shoparmas.images.imgbb-api-key:${IMGBB_API_KEY:}}") String clave,
+            @Value("${shoparmas.images.imgbb-timeout:${IMGBB_TIMEOUT:15s}}") Duration timeout) {
         this.cliente = builder.clone().baseUrl(baseUrl)
                 .clientConnector(new ReactorClientHttpConnector(HttpClient.create().disableRetry(true)))
                 .build();
@@ -67,11 +68,20 @@ public class ImgBbClient {
                         new ResponseStatusException(HttpStatus.GATEWAY_TIMEOUT, "ImgBB no respondió a tiempo"))
                 .onErrorMap(error -> !(error instanceof ResponseStatusException), error -> fallo())
                 .block();
-        if (respuesta == null || !respuesta.success() || respuesta.data() == null
-                || !urlValida(respuesta.data().url())) {
+        if (respuesta == null || !respuesta.success() || respuesta.data() == null) {
             throw fallo();
         }
-        return respuesta.data().url();
+        String url = resolverUrl(respuesta.data());
+        if (url == null) {
+            throw fallo();
+        }
+        return url;
+    }
+
+    private String resolverUrl(Datos datos) {
+        if (urlValida(datos.url())) return datos.url();
+        if (urlValida(datos.displayUrl())) return datos.displayUrl();
+        return null;
     }
 
     private boolean urlValida(String valor) {
@@ -91,5 +101,5 @@ public class ImgBbClient {
 
     private record Respuesta(boolean success, Datos data) {}
 
-    private record Datos(String url) {}
+    private record Datos(String url, @JsonProperty("display_url") String displayUrl) {}
 }

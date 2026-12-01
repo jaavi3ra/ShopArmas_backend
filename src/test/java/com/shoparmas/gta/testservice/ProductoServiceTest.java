@@ -7,15 +7,18 @@ import org.junit.jupiter.params.provider.CsvSource;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import com.shoparmas.gta.repository.EstadoArmaRepository;
+import com.shoparmas.gta.repository.ImagenProductoRepository;
 import com.shoparmas.gta.repository.SubcategoriaRepository;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertSame;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoMoreInteractions;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.junit.jupiter.api.Test;
@@ -27,6 +30,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 
 import com.shoparmas.gta.DTO.ProductoDTO;
 import com.shoparmas.gta.model.EstadoArma;
+import com.shoparmas.gta.model.ImagenProducto;
 import com.shoparmas.gta.model.Producto;
 import com.shoparmas.gta.model.Subcategoria;
 import com.shoparmas.gta.repository.ProductoRepository;
@@ -37,6 +41,9 @@ class ProductoServiceTest {
 
     @Mock
     private ProductoRepository productoRepository;
+
+    @Mock
+    private ImagenProductoRepository imagenProductoRepository;
 
     @Mock
     private EstadoArmaRepository estados;
@@ -60,6 +67,66 @@ class ProductoServiceTest {
         assertEquals("Producto inicial", resultado.getNombreProducto());
         assertEquals(21, resultado.getIdEstadoArma());
         assertEquals(22, resultado.getIdSubcategoria());
+        assertTrue(resultado.getImagenes().isEmpty());
+    }
+
+    @Test
+    void listarProductosActivos_DeberiaIncluirImagenesAsociadas() {
+        // GIVEN
+        Producto conImagenes = entidadExistente();
+        Producto sinImagenes = entidadExistente();
+        sinImagenes.setIdProducto(8);
+        sinImagenes.setNombreProducto("Producto sin imagen");
+
+        ImagenProducto imgPrincipal = ImagenProducto.builder()
+                .idImagen(10)
+                .producto(conImagenes)
+                .urlImagen("https://i.ibb.co/principal.webp")
+                .imagenPrincipal(true)
+                .build();
+        ImagenProducto imgSecundaria = ImagenProducto.builder()
+                .idImagen(11)
+                .producto(conImagenes)
+                .urlImagen("https://i.ibb.co/secundaria.webp")
+                .imagenPrincipal(false)
+                .build();
+
+        when(productoRepository.findAllByActivoTrue()).thenReturn(List.of(conImagenes, sinImagenes));
+        when(imagenProductoRepository.findByProducto_IdProductoInOrderByImagenPrincipalDescIdImagenAsc(List.of(7, 8)))
+                .thenReturn(List.of(imgPrincipal, imgSecundaria));
+
+        // WHEN
+        List<ProductoDTO> catalogo = service.listarProductosActivos();
+
+        // THEN
+        assertEquals(2, catalogo.size());
+        assertEquals(List.of("https://i.ibb.co/principal.webp", "https://i.ibb.co/secundaria.webp"),
+                catalogo.get(0).getImagenes());
+        assertTrue(catalogo.get(1).getImagenes().isEmpty());
+        verify(imagenProductoRepository).findByProducto_IdProductoInOrderByImagenPrincipalDescIdImagenAsc(List.of(7, 8));
+    }
+
+    @Test
+    void obtenerProductoActivoPorId_DeberiaIncluirImagenesAsociadas() {
+        // GIVEN
+        Producto activo = entidadExistente();
+        ImagenProducto img = ImagenProducto.builder()
+                .idImagen(10)
+                .producto(activo)
+                .urlImagen("https://i.ibb.co/arma.webp")
+                .imagenPrincipal(true)
+                .build();
+        when(productoRepository.findByIdProductoAndActivoTrue(7)).thenReturn(Optional.of(activo));
+        when(imagenProductoRepository.findByProducto_IdProductoOrderByImagenPrincipalDescIdImagenAsc(7))
+                .thenReturn(List.of(img));
+
+        // WHEN
+        Optional<ProductoDTO> resultado = service.obtenerProductoActivoPorId(7);
+
+        // THEN
+        assertTrue(resultado.isPresent());
+        assertEquals(List.of("https://i.ibb.co/arma.webp"), resultado.get().getImagenes());
+        verify(imagenProductoRepository).findByProducto_IdProductoOrderByImagenPrincipalDescIdImagenAsc(7);
     }
 
     @Test

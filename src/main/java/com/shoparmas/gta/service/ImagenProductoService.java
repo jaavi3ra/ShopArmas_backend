@@ -111,15 +111,17 @@ public class ImagenProductoService {
         byte[] webp = archivos.leerWebp(archivo);
         String anterior = imagen.getUrlImagen();
         String url = imgBb.subir(webp);
-        org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
-                new org.springframework.transaction.support.TransactionSynchronization() {
-                    @Override
-                    public void afterCompletion(int status) {
-                        if (status == STATUS_COMMITTED) archivos.eliminar(anterior);
-                        else log.warn("Carga ImgBB sin confirmación en PostgreSQL para producto {} e imagen {}. Puede quedar un archivo remoto huérfano",
-                                idProducto, idImagen);
-                    }
-                });
+        if (org.springframework.transaction.support.TransactionSynchronizationManager.isSynchronizationActive()) {
+            org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
+                    new org.springframework.transaction.support.TransactionSynchronization() {
+                        @Override
+                        public void afterCompletion(int status) {
+                            if (status == STATUS_COMMITTED) archivos.eliminar(anterior);
+                            else log.warn("Carga ImgBB sin confirmación en PostgreSQL para producto {} e imagen {}. Puede quedar un archivo remoto huérfano",
+                                    idProducto, idImagen);
+                        }
+                    });
+        }
         imagen.setProducto(producto);
         imagen.setImagenPrincipal(principal);
         imagen.setUrlImagen(url);
