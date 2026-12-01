@@ -34,6 +34,9 @@ import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
 import org.springframework.security.oauth2.server.resource.InvalidBearerTokenException;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
 @Configuration
 @EnableWebSecurity
@@ -100,12 +103,12 @@ public class SecurityConfig {
                                 "/v3/api-docs.yaml").permitAll();
                     }
                     reglas.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(HttpMethod.GET,
                                 "/ping",
                                 "/health",
                                 "/api/v1/imagen-producto/archivo/{nombre}",
-                                "/api/v1/catalogo",
-                                "/api/v1/catalogo/{idProducto}").permitAll()
+                                "/api/v1/catalogo/**").permitAll()
                         .requestMatchers(HttpMethod.HEAD, "/api/v1/imagen-producto/archivo/{nombre}").permitAll()
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/registro",
@@ -188,5 +191,21 @@ public class SecurityConfig {
             // Una identidad inválida se rechaza como token inválido.
         }
         throw new InvalidBearerTokenException("Identidad de token inválida");
+    }
+
+    @Bean
+    CorsConfigurationSource corsConfigurationSource() {
+        CorsConfiguration configuration = new CorsConfiguration();
+        configuration.setAllowedOrigins(List.of(
+                "https://shop-armas-v2.vercel.app",
+                "http://localhost:5173",
+                "http://localhost:3000"));
+        configuration.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        configuration.setAllowedHeaders(List.of("*"));
+        configuration.setAllowCredentials(true);
+
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/**", configuration);
+        return source;
     }
 }

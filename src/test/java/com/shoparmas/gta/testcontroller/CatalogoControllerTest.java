@@ -25,6 +25,7 @@ import com.shoparmas.gta.service.ProductoService;
 
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.options;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @WebMvcTest(CatalogoController.class)
@@ -96,6 +97,26 @@ class CatalogoControllerTest {
     void rechazaUnOrigenAjenoParaElCatalogo() throws Exception {
         mvc.perform(get("/api/v1/catalogo").header("Origin", "https://example.org"))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void permiteCorsGlobalYPreflightParaOrigenesPermitidos() throws Exception {
+        when(productos.listarProductosActivos()).thenReturn(List.of());
+
+        for (String origen : List.of("https://shop-armas-v2.vercel.app", "http://localhost:5173", "http://localhost:3000")) {
+            mvc.perform(get("/api/v1/catalogo").header("Origin", origen))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", origen))
+                    .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+
+            mvc.perform(options("/api/v1/login")
+                            .header("Origin", origen)
+                            .header("Access-Control-Request-Method", "POST")
+                            .header("Access-Control-Request-Headers", "Authorization, Content-Type"))
+                    .andExpect(status().isOk())
+                    .andExpect(header().string("Access-Control-Allow-Origin", origen))
+                    .andExpect(header().string("Access-Control-Allow-Credentials", "true"));
+        }
     }
 
     private ProductoDTO producto() {
