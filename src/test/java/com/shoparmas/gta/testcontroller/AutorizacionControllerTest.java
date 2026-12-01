@@ -89,17 +89,19 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 @WebMvcTest({DireccionController.class, FavoritoController.class, VentaController.class,
         DetalleVentaController.class, CategoriaController.class, HealthController.class, ComunaController.class,
-        ProductoController.class, com.shoparmas.gta.controller.CompraController.class})
+        ProductoController.class, com.shoparmas.gta.controller.CompraController.class,
+        com.shoparmas.gta.controller.ImagenProductoController.class})
 @Import({SecurityConfig.class, WebClientConfig.class, UsuarioDetailsService.class,
         DireccionService.class, FavoritoService.class, VentaService.class, DetalleVentaService.class,
         DireccionAssembler.class, FavoritoAssembler.class, VentaAssembler.class, DetalleVentaAssembler.class,
         CategoriaAssembler.class, ComunaAssembler.class, ComunaService.class,
-        ProductoAssembler.class, ProductoService.class})
+        ProductoAssembler.class, ProductoService.class, com.shoparmas.gta.assembler.ImagenProductoAssembler.class})
 @EnableHypermediaSupport(type = EnableHypermediaSupport.HypermediaType.HAL)
 class AutorizacionControllerTest {
     @Autowired private MockMvc mvc;
     @Autowired private JwtEncoder encoder;
     @MockitoBean private DataSource dataSource;
+    @MockitoBean private com.shoparmas.gta.service.ImagenProductoService servicioImagenes;
     @MockitoBean private com.shoparmas.gta.service.CompraService compras;
     @MockitoBean private UsuarioRepository usuarios;
     @MockitoBean private ComunaRepository comunas;
@@ -140,6 +142,14 @@ class AutorizacionControllerTest {
         tokenOtraCuenta = token(23, "Usuario");
         tokenUsuario = token(21, "Administrador");
         tokenAdmin = token(22, "Usuario");
+    }
+
+    @Test
+    void cargaDeImagenExigeAdministrador() throws Exception {
+        String ruta = "/api/v1/imagen-producto/archivo";
+        mvc.perform(request(HttpMethod.POST, ruta)).andExpect(status().isUnauthorized());
+        mvc.perform(autenticada("POST", ruta, tokenUsuario)).andExpect(status().isForbidden());
+        verifyNoInteractions(servicioImagenes);
     }
 
     @Test

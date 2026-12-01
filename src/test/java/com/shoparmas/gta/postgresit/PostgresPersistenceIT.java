@@ -41,6 +41,10 @@ class PostgresPersistenceIT {
     @Autowired private EntityManager jpa;
     @Autowired private ProductoService productos;
     @Autowired private ImagenProductoService imagenes;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private com.shoparmas.gta.service.ImgBbClient imgBb;
+    @org.springframework.test.context.bean.override.mockito.MockitoBean
+    private com.shoparmas.gta.service.ArchivosImagenProducto archivos;
     @Autowired private UsuarioService usuarios;
     @Autowired private UsuarioDetailsService autenticacion;
     @Autowired private UsuarioRepository usuarioRepository;
@@ -48,6 +52,28 @@ class PostgresPersistenceIT {
     @Autowired private FavoritoRepository favoritos;
     @Autowired private VentaRepository ventas;
     @Autowired private DetalleVentaRepository detalles;
+
+    @Test
+    void persisteUrlDeCargaYReemplazoEnPostgres() {
+        int id = productos.crearProducto(productoNuevo()).getIdProducto();
+        jpa.flush();
+        sql.update("update producto set activo=true where id_producto=?", id);
+        jpa.clear();
+        var archivo = new org.springframework.mock.web.MockMultipartFile("archivo", new byte[] {1});
+        byte[] webp = {1};
+        org.mockito.Mockito.when(archivos.leerWebp(archivo)).thenReturn(webp);
+        String primera = "https://i.ibb.co/primera.webp";
+        String reemplazo = "https://i.ibb.co/reemplazo.webp";
+        org.mockito.Mockito.when(imgBb.subir(webp)).thenReturn(primera, reemplazo);
+
+        int idImagen = imagenes.subirArchivo(id, null, true, archivo).getIdImagen();
+        jpa.clear();
+        assertThat(productos.obtenerProductoActivoPorId(id).orElseThrow().getImagenes()).containsExactly(primera);
+        imagenes.subirArchivo(id, idImagen, true, archivo);
+        jpa.clear();
+        assertThat(productos.obtenerProductoActivoPorId(id).orElseThrow().getImagenes()).containsExactly(reemplazo);
+        assertThat(primero("select count(*) from imagenproducto where id_producto=?", id)).isEqualTo(1);
+    }
 
     @Test
     void flywayAplicaV1AV3YElContextoValidaHibernate() {

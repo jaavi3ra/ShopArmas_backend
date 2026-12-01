@@ -42,29 +42,27 @@ class ImagenProductoServiceTest {
     @Mock
     private com.shoparmas.gta.service.ArchivosImagenProducto archivos;
     @Mock
-    private com.shoparmas.gta.service.ConvertioService convertio;
+    private com.shoparmas.gta.service.ImgBbClient imgBb;
 
     @Test
-    void noConvierteCuandoElProductoNoExiste() {
+    void noSubeCuandoElProductoNoExiste() {
         var archivo = new org.springframework.mock.web.MockMultipartFile("archivo", new byte[] { 1 });
         when(productos.findById(999)).thenReturn(Optional.empty());
 
         var fallo = assertThrows(ResponseStatusException.class, () -> service.subirArchivo(999, null, false, archivo));
 
         assertEquals(HttpStatus.NOT_FOUND, fallo.getStatusCode());
-        verifyNoInteractions(archivos, convertio, imagenProductoRepository);
+        verifyNoInteractions(archivos, imgBb, imagenProductoRepository);
     }
 
     @Test
-    void eliminaBmpSiFallaLaPersistencia() {
+    void registraLaCargaNoConfirmadaSiFallaLaPersistencia() {
         var archivo = new org.springframework.mock.web.MockMultipartFile("archivo", new byte[] { 1 });
         byte[] webp = { 1 };
-        byte[] bmp = { 2 };
-        String url = "/api/v1/imagen-producto/archivo/recién-creado.bmp";
+        String url = "https://i.ibb.co/nueva.webp";
         when(productos.findById(7)).thenReturn(Optional.of(Producto.builder().idProducto(7).build()));
         when(archivos.leerWebp(archivo)).thenReturn(webp);
-        when(convertio.convertir(webp)).thenReturn(bmp);
-        when(archivos.guardarBmp(bmp)).thenReturn(url);
+        when(imgBb.subir(webp)).thenReturn(url);
         when(imagenProductoRepository.saveAndFlush(any())).thenThrow(new DataIntegrityViolationException("Prueba"));
 
         org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
@@ -72,10 +70,50 @@ class ImagenProductoServiceTest {
             assertThrows(DataIntegrityViolationException.class, () -> service.subirArchivo(7, null, false, archivo));
             org.springframework.transaction.support.TransactionSynchronizationManager.getSynchronizations().forEach(
                     s -> s.afterCompletion(org.springframework.transaction.support.TransactionSynchronization.STATUS_ROLLED_BACK));
-            verify(archivos).eliminar(url);
+            verify(archivos, never()).eliminar(url);
         } finally {
             org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
         }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void publicaLaUrlEnAltasYReemplazos(boolean reemplazo) throws java.io.IOException {
+        var archivo = new org.springframework.mock.web.MockMultipartFile("archivo", new byte[] { 1 });
+        String url = "https://i.ibb.co/nueva.webp";
+        ImagenProducto anterior = entidadExistente();
+        Integer idImagen = reemplazo ? anterior.getIdImagen() : null;
+        when(productos.findById(21)).thenReturn(Optional.of(anterior.getProducto()));
+        if (reemplazo) when(imagenProductoRepository.bloquearPorId(idImagen)).thenReturn(Optional.of(anterior));
+        when(archivos.leerWebp(archivo)).thenReturn(archivo.getBytes());
+        when(imgBb.subir(archivo.getBytes())).thenReturn(url);
+        when(imagenProductoRepository.saveAndFlush(any())).thenAnswer(llamada -> llamada.getArgument(0));
+
+        org.springframework.transaction.support.TransactionSynchronizationManager.initSynchronization();
+        try {
+            assertEquals(url, service.subirArchivo(21, idImagen, true, archivo).getUrlImagen());
+            verify(imgBb).subir(archivo.getBytes());
+            verify(imagenProductoRepository).saveAndFlush(org.mockito.ArgumentMatchers.argThat(
+                    imagen -> url.equals(imagen.getUrlImagen()) && imagen.getImagenPrincipal()));
+        } finally {
+            org.springframework.transaction.support.TransactionSynchronizationManager.clearSynchronization();
+        }
+    }
+
+    @ParameterizedTest
+    @ValueSource(booleans = {false, true})
+    void fallaLaCargaSinModificarReferencias(boolean reemplazo) throws java.io.IOException {
+        var archivo = new org.springframework.mock.web.MockMultipartFile("archivo", new byte[] { 1 });
+        ImagenProducto anterior = entidadExistente();
+        Integer idImagen = reemplazo ? anterior.getIdImagen() : null;
+        when(productos.findById(21)).thenReturn(Optional.of(anterior.getProducto()));
+        if (reemplazo) when(imagenProductoRepository.bloquearPorId(idImagen)).thenReturn(Optional.of(anterior));
+        when(archivos.leerWebp(archivo)).thenReturn(archivo.getBytes());
+        when(imgBb.subir(archivo.getBytes())).thenThrow(new ResponseStatusException(HttpStatus.BAD_GATEWAY));
+
+        assertThrows(ResponseStatusException.class, () -> service.subirArchivo(21, idImagen, true, archivo));
+        assertEquals("https://example.test/inicial.png", anterior.getUrlImagen());
+        verify(imagenProductoRepository, never()).saveAndFlush(any());
     }
 
     @InjectMocks

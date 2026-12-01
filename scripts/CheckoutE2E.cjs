@@ -7,7 +7,8 @@ const http = require("node:http");
 const path = require("node:path");
 const os = require("node:os");
 const backend = path.resolve(__dirname, "..");
-const frontend = path.resolve(backend, "../ShopArmasV2");
+const frontendRecuperado = path.resolve(backend, "../ShopArmasV2-recuperacion");
+const frontend = fs.existsSync(frontendRecuperado) ? frontendRecuperado : path.resolve(backend, "../ShopArmasV2");
 const java = "C:/Program Files/Java/jdk-21/bin/java.exe";
 const edge = "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe";
 const docker = "C:/Program Files/Docker/Docker/resources/bin/docker.exe";
@@ -128,6 +129,8 @@ async function run() {
   bmp.writeUInt32LE(40,14); bmp.writeInt32LE(1,18); bmp.writeInt32LE(1,22);
   bmp.writeUInt16LE(1,26); bmp.writeUInt16LE(24,28); bmp.writeUInt32LE(4,34); bmp[56]=255;
   const pasos=[];
+  const urlImgBb="https://imgbb.example.test/producto.webp";
+  let rechazarImgBb=false;
   const claveSimulada=randomBytes(16).toString("hex");
   secrets.push(claveSimulada);
   proveedor=http.createServer(async (req,res)=>{
@@ -135,28 +138,27 @@ async function run() {
     for await (const pedazo of req) pedazos.push(pedazo);
     const cuerpo=Buffer.concat(pedazos);
     const ruta=req.method+" "+req.url;
-    let data;
-    if(ruta==="POST /convert") {
-      const parametros=JSON.parse(cuerpo.toString());
-      if(parametros.apikey===claveSimulada && parametros.input==="upload" && parametros.outputformat==="bmp") {
-        data={id:"e2e"};
-      }
-    } else if(ruta==="PUT /convert/e2e/image.webp" && cuerpo.equals(webp)) {
-      data={id:"e2e",file:"image.webp",size:webp.length};
-    } else if(ruta==="GET /convert/e2e/status") {
-      data={id:"e2e",step:pasos.includes(ruta)?"finish":"convert"};
-    } else if(ruta==="GET /convert/e2e/dl") {
-      data={id:"e2e",encode:"base64",content:bmp.toString("base64")};
+    pasos.push(ruta);
+    if(ruta==="POST /1/upload") {
+      const formulario=await new Response(cuerpo,{headers:{"Content-Type":req.headers["content-type"]}})
+        .formData().catch(()=>null);
+      const imagen=formulario?.get("image");
+      const multipart=formulario?.get("key")===claveSimulada && imagen instanceof Blob
+        && imagen.name==="imagen.webp" && imagen.type==="image/webp"
+        && Buffer.from(await imagen.arrayBuffer()).equals(webp);
+      const aceptar=multipart && !rechazarImgBb;
+      res.writeHead(aceptar?200:422,{"Content-Type":"application/json"});
+      res.end(JSON.stringify(aceptar?{success:true,data:{url:urlImgBb}}:{success:false}));
+      return;
     }
-    if(data) pasos.push(ruta);
-    res.writeHead(data?200:422,{"Content-Type":"application/json"});
-    res.end(JSON.stringify(data?{code:200,status:"ok",data}:{code:422,status:"error"}));
+    res.writeHead(404).end();
   });
   await new Promise(resolve=>proveedor.listen(0,"127.0.0.1",resolve));
   const server=child(java,["-jar",path.join(backend,"target/gta-0.0.1-SNAPSHOT.jar"),"--spring.config.location=classpath:/application.yaml","--spring.profiles.active=test","--server.address=127.0.0.1","--server.port="+bport],backend,
     {TEST_DB_URL:jdbc,TEST_DB_USERNAME:user,TEST_DB_PASSWORD:dbPass,JWT_SECRET:jwt,JWT_ISSUER:"shoparmas-e2e",JWT_AUDIENCE:"shoparmas-e2e",SHOPARMAS_CATALOG_CORS_ORIGINS:site,
       SHOPARMAS_IMAGES_CONVERTIO_URL:"http://127.0.0.1:"+proveedor.address().port,
-      CONVERTIO_API_KEY:claveSimulada, IMAGE_STORAGE_PATH:almacen},true);
+      IMAGE_STORAGE_PATH:almacen,
+      SHOPARMAS_IMAGES_IMGBB_URL:"http://127.0.0.1:"+proveedor.address().port, IMGBB_API_KEY:claveSimulada},true);
   child(process.execPath,["--input-type=module","-e","import {createServer} from 'vite'; const s=await createServer({envDir:false,server:{host:'127.0.0.1',port:"+fport+",strictPort:true}});await s.listen();"],frontend,{VITE_API_BASE_URL:api},true);
   await wait(async()=>server.exitCode===null && (await fetch(api+"/health")).ok,"Spring Boot /health no disponible",55000);
   await wait(async()=>(await fetch(site)).ok,"Vite no disponible",15000);
@@ -170,10 +172,15 @@ async function run() {
   ws.addEventListener("message",({data})=>{
     const m=JSON.parse(data);
     if(m.id && pending.has(m.id)){const h=pending.get(m.id);pending.delete(m.id);clearTimeout(h.timer);m.error?h.reject(new Error(m.error.message)):h.resolve(m.result);return;}
-
+    if(m.method==="Fetch.requestPaused") {
+      send("Fetch.fulfillRequest",{requestId:m.params.requestId,responseCode:200,
+        responseHeaders:[{name:"Content-Type",value:"image/webp"}],body:webp.toString("base64")})
+        .catch(error=>{serverLog+=error.message;});
+    }
   });
   await send("Page.enable");
   await send("Runtime.enable");
+  await send("Fetch.enable",{patterns:[{urlPattern:urlImgBb}]});
 
 
   const sql = (query) => d(["exec",container,"psql","-XAt","-v","ON_ERROR_STOP=1","-U",user,"-d",db,"-c",query]);
@@ -340,7 +347,7 @@ async function run() {
   await has("Producto actualizado.");
   await tarjeta(editado,"Editar");
   await has("Sin imágenes registradas.");
-  await click("Agregar imagen");
+  if (!(await evaluate('!!document.querySelector("input[type=file]")'))) await click("Agregar imagen");
   await fill(".admin-form input[maxlength='500']","/-img/Pistola.jpg");
   await click("Guardar imagen");
   await has("Imagen guardada.");
@@ -371,8 +378,8 @@ async function run() {
   check((await fetch(api+"/api/v1/imagen-producto/archivo",{method:"POST",body:subirComoUsuario,
     headers:{Authorization:"Bearer "+token}})).status===403,"Usuario comprador no puede cargar imágenes");
   await tarjeta(editado,"Editar");
-  await click("Agregar imagen");
-  await evaluate(encoded(base64=>{
+  if (!(await evaluate('!!document.querySelector("input[type=file]")'))) await click("Agregar imagen");
+  const seleccionarWebp=()=>evaluate(encoded(base64=>{
     const archivo=new File([Uint8Array.from(atob(base64),c=>c.charCodeAt(0))],"producto.webp",{type:"image/webp"});
     const transferencia=new DataTransfer();
     transferencia.items.add(archivo);
@@ -380,34 +387,44 @@ async function run() {
     input.files=transferencia.files;
     input.dispatchEvent(new Event("change",{bubbles:true}));
   },webp.toString("base64")));
-  await wait(()=>evaluate('document.querySelector(\'img[alt="Vista previa WEBP"]\')?.naturalWidth>0'),"Vista previa WEBP no disponible");
+  await seleccionarWebp();
+  await wait(()=>evaluate('document.querySelector(\'img[src^="blob:"]\')?.naturalWidth>0'),"Vista previa WEBP no disponible");
   await click("Guardar imagen");
-  await has("Subiendo y convirtiendo a BMP");
   await has("Imagen guardada.");
-  check(pasos.join("|")==="POST /convert|PUT /convert/e2e/image.webp|GET /convert/e2e/status|GET /convert/e2e/status|GET /convert/e2e/dl",
-    "Convertio simulado recibió inicio, WEBP, sondeo y descarga");
-  const rutaBmp=sql("select url_imagen from imagenproducto where id_producto="+adminId);
-  check(/^\/api\/v1\/imagen-producto\/archivo\/[a-f0-9-]+\.bmp$/.test(rutaBmp),"PostgreSQL apunta al recurso BMP");
-  const archivoBmp=path.join(almacen,path.basename(rutaBmp));
-  const respuestaBmp=await fetch(api+rutaBmp);
-  check(respuestaBmp.ok && respuestaBmp.headers.get("content-type")==="image/bmp"
-    && fs.readFileSync(archivoBmp).equals(bmp) && Buffer.from(await respuestaBmp.arrayBuffer()).equals(bmp),
-    "BMP de 58 bytes, 1×1 y firma BM coincide en disco y en GET público");
-  const visibleBmp=()=>evaluate(encoded(url=>[...document.images].some(imagen=>imagen.src===url&&imagen.naturalWidth===1),api+rutaBmp));
+  check(pasos.join("|")==="POST /1/upload","ImgBB recibió los bytes WEBP originales por multipart");
+  check(sql("select url_imagen from imagenproducto where id_producto="+adminId)===urlImgBb
+    && fs.readdirSync(almacen).length===0,"PostgreSQL guarda la URL directa sin escribir archivos locales");
+  const detalle=await (await get("catalogo/"+adminId)).json();
+  check(detalle.imagenes?.includes(urlImgBb),"El DTO público incluye la URL directa");
+  const visibleImagen=(url)=>evaluate(encoded(src=>[...document.images].some(imagen=>imagen.src===src&&imagen.naturalWidth>0),url));
+  await has(urlImgBb);
+  rechazarImgBb=true;
+  await click("Editar imagen");
+  await seleccionarWebp();
+  await click("Guardar imagen");
+  await has("ImgBB no devolvió una imagen válida");
+  check(sql("select url_imagen from imagenproducto where id_producto="+adminId)===urlImgBb,"El rechazo en un reemplazo conserva la URL");
   await go(site,"/home");
-  await wait(visibleBmp,"BMP no aparece en catálogo");
+  await wait(()=>visibleImagen(urlImgBb),"WEBP no aparece en catálogo");
   await go(site,"/product/"+adminSlug);
-  await wait(visibleBmp,"BMP no aparece en detalle");
-  check(true,"Edge decodificó el BMP en catálogo y detalle");
+  await wait(()=>visibleImagen(urlImgBb),"WEBP no aparece en detalle");
+  check(true,"Edge decodificó el WEBP en catálogo y detalle");
   await go(site,"/admin");
   await readyPath("/admin",editado);
   await tarjeta(editado,"Editar");
   await evaluate("window.confirm=()=>true");
   await click("Eliminar imagen");
   await has("Imagen eliminada.");
-  check(!fs.existsSync(archivoBmp) && (await fetch(api+rutaBmp)).status===404
-    && sql("select count(*) from imagenproducto where id_producto="+adminId)==="0",
-    "Eliminar el metadato retira el BMP físico y devuelve 404 público");
+  check(sql("select count(*) from imagenproducto where id_producto="+adminId)==="0",
+    "Eliminar la imagen de ImgBB retira la referencia");
+  const nombreLegado="2575abb3-400f-428b-ab95-cfef2f339c0f.bmp";
+  const rutaBmp="/api/v1/imagen-producto/archivo/"+nombreLegado;
+  fs.writeFileSync(path.join(almacen,nombreLegado),bmp);
+  sql("insert into imagenproducto(id_producto,url_imagen) values ("+adminId+",'"+rutaBmp+"')");
+  const respuestaBmp=await fetch(api+rutaBmp);
+  check(respuestaBmp.ok && Buffer.from(await respuestaBmp.arrayBuffer()).equals(bmp),"El GET público sirve el BMP local antiguo");
+  await go(site,"/product/"+adminSlug);
+  await wait(()=>visibleImagen(api+rutaBmp),"BMP local antiguo no aparece en detalle");
   browser.kill();
 }
 run().catch(error=>{

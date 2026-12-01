@@ -23,7 +23,7 @@ public class ImagenProductoService {
     @Autowired
     private ArchivosImagenProducto archivos;
     @Autowired
-    private ConvertioService convertio;
+    private ImgBbClient imgBb;
 
     private ImagenProducto buscarImagenProducto(Integer idImagen) {
         log.info("Buscando imagen de producto con ID: {}", idImagen);
@@ -109,16 +109,15 @@ public class ImagenProductoService {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Imagen del producto no encontrada");
         }
         byte[] webp = archivos.leerWebp(archivo);
-        convertio.comprobarConfiguracion();
-        archivos.comprobarConfiguracion();
         String anterior = imagen.getUrlImagen();
-        String url = archivos.guardarBmp(convertio.convertir(webp));
+        String url = imgBb.subir(webp);
         org.springframework.transaction.support.TransactionSynchronizationManager.registerSynchronization(
                 new org.springframework.transaction.support.TransactionSynchronization() {
                     @Override
                     public void afterCompletion(int status) {
-                        if (status == STATUS_ROLLED_BACK) archivos.eliminar(url);
                         if (status == STATUS_COMMITTED) archivos.eliminar(anterior);
+                        else log.warn("Carga ImgBB sin confirmación en PostgreSQL para producto {} e imagen {}. Puede quedar un archivo remoto huérfano",
+                                idProducto, idImagen);
                     }
                 });
         imagen.setProducto(producto);
