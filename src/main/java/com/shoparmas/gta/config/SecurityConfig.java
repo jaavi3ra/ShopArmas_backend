@@ -14,8 +14,6 @@ import com.shoparmas.gta.security.UsuarioDetailsService;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
-import org.springframework.core.env.Environment;
-import org.springframework.core.env.Profiles;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.config.Customizer;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
@@ -82,25 +80,28 @@ public class SecurityConfig {
     }
 
     @Bean
-    SecurityFilterChain apiSecurity(HttpSecurity http, UsuarioDetailsService usuarios, Environment entorno,
-            @Value("${springdoc.swagger-ui.enabled:false}") boolean swaggerUi,
-            @Value("${springdoc.api-docs.enabled:false}") boolean apiDocs) throws Exception {
-        boolean documentacionLocal = entorno.acceptsProfiles(Profiles.of("local & !render"));
+    SecurityFilterChain apiSecurity(HttpSecurity http, UsuarioDetailsService usuarios,
+            @Value("${springdoc.swagger-ui.enabled:true}") boolean swaggerUi,
+            @Value("${springdoc.api-docs.enabled:true}") boolean apiDocs) throws Exception {
         return http.cors(Customizer.withDefaults())
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(reglas -> {
-                    if (documentacionLocal && swaggerUi) {
-                        reglas.requestMatchers(HttpMethod.GET, "/swagger-ui.html", "/swagger-ui/**").permitAll();
+                    if (swaggerUi) {
+                        reglas.requestMatchers(HttpMethod.GET,
+                                "/swagger-ui/**",
+                                "/swagger-ui.html",
+                                "/swagger-resources/**",
+                                "/webjars/**").permitAll();
                     }
-                    if (documentacionLocal && apiDocs) {
-                        reglas.requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs.yaml").permitAll();
-                    }
-                    if (documentacionLocal && swaggerUi && apiDocs) {
-                        reglas.requestMatchers(HttpMethod.GET, "/v3/api-docs/swagger-config").permitAll();
+                    if (apiDocs) {
+                        reglas.requestMatchers(HttpMethod.GET,
+                                "/v3/api-docs/**",
+                                "/v3/api-docs.yaml").permitAll();
                     }
                     reglas.dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers(HttpMethod.GET,
+                                "/ping",
                                 "/health",
                                 "/api/v1/imagen-producto/archivo/{nombre}",
                                 "/api/v1/catalogo",

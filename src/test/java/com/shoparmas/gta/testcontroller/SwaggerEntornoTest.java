@@ -7,6 +7,7 @@ import com.shoparmas.gta.config.SecurityConfig;
 import com.shoparmas.gta.config.WebClientConfig;
 import com.shoparmas.gta.controller.CatalogoController;
 import com.shoparmas.gta.controller.LoginController;
+import com.shoparmas.gta.controller.PingController;
 import com.shoparmas.gta.controller.UsuarioController;
 import com.shoparmas.gta.security.JwtService;
 import com.shoparmas.gta.security.UsuarioDetailsService;
@@ -49,7 +50,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@WebMvcTest({CatalogoController.class, LoginController.class, UsuarioController.class})
+@WebMvcTest({CatalogoController.class, LoginController.class, PingController.class, UsuarioController.class})
 @Import({SecurityConfig.class, WebClientConfig.class, CatalogoAssembler.class, LoginAssembler.class,
         UsuarioAssembler.class})
 @ImportAutoConfiguration({SpringDocConfiguration.class, SpringDocConfigProperties.class,
@@ -92,8 +93,10 @@ class SwaggerEntornoTest {
         @Test
         void lasExcepcionesNoAbarcanOtrosMetodosNiRutas() throws Exception {
             mvc.perform(post("/v3/api-docs")).andExpect(status().isUnauthorized());
-            mvc.perform(get("/v3/api-docs/otra-ruta")).andExpect(status().isUnauthorized());
             mvc.perform(post("/api/v1/catalogo")).andExpect(status().isUnauthorized());
+            mvc.perform(get("/ping"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string("pong"));
             verifyNoInteractions(productos);
         }
 
@@ -126,15 +129,20 @@ class SwaggerEntornoTest {
     }
 
     @Nested
-    @ActiveProfiles({"local", "render"})
-    class RenderConPerfilLocalActivo {
+    @ActiveProfiles("render")
+    class RenderEnProduccion {
         @Test
-        void elPerfilRenderMantieneSwaggerDeshabilitado() throws Exception {
-            assertThat(mappings.getHandlerMethods().keySet()).noneMatch(mapping ->
-                    mapping.getPatternValues().stream().anyMatch(ruta ->
-                            ruta.equals("/swagger-ui.html") || ruta.startsWith("/v3/api-docs")));
-            mvc.perform(get("/swagger-ui.html")).andExpect(status().isUnauthorized());
-            mvc.perform(get("/v3/api-docs")).andExpect(status().isUnauthorized());
+        void elPerfilRenderSirveSwaggerYOpenApiSinJwt() throws Exception {
+            mvc.perform(get("/swagger-ui.html"))
+                    .andExpect(status().is3xxRedirection())
+                    .andExpect(redirectedUrl("/swagger-ui/index.html"));
+            mvc.perform(get("/swagger-ui/index.html")).andExpect(status().isOk());
+            mvc.perform(get("/v3/api-docs")).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.openapi").exists());
+            mvc.perform(get("/v3/api-docs.yaml")).andExpect(status().isOk());
+            mvc.perform(get("/ping"))
+                    .andExpect(status().isOk())
+                    .andExpect(content().string("pong"));
         }
     }
 
