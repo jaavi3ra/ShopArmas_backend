@@ -1,6 +1,10 @@
 package com.shoparmas.gta.testcontroller;
 
 import com.shoparmas.gta.DTO.CategoriaDTO;
+import com.shoparmas.gta.dto.VentaHistorialDTO;
+import java.math.BigDecimal;
+import java.time.LocalDateTime;
+import org.springframework.hateoas.MediaTypes;
 import com.shoparmas.gta.assembler.ProductoAssembler;
 import com.shoparmas.gta.controller.ProductoController;
 import com.shoparmas.gta.repository.EstadoArmaRepository;
@@ -229,6 +233,8 @@ class AutorizacionControllerTest {
         "GET, /registro/21",
         "PUT, /registro/editar-registro/21",
         "POST, /venta",
+        "POST, /ventas",
+        "DELETE, /ventas/7",
         "PUT, /venta/editar-venta/7",
         "DELETE, /venta/eliminar/7",
         "POST, /detalle-venta",
@@ -484,6 +490,59 @@ class AutorizacionControllerTest {
         mvc.perform(autenticada("GET", "/detalle-venta/8", tokenOtraCuenta)).andExpect(status().isNotFound());
         mvc.perform(autenticada("GET", "/venta/7", tokenAdmin)).andExpect(status().isNotFound());
         mvc.perform(autenticada("GET", "/detalle-venta/8", tokenAdmin)).andExpect(status().isNotFound());
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"/ventas/mis-compras", "/ventas/7"})
+    void historialRequiereJwt(String ruta) throws Exception {
+        mvc.perform(peticion("GET", ruta)).andExpect(status().isUnauthorized());
+        verifyNoInteractions(ventas, detalles);
+    }
+
+    @Test
+    void historialListaSoloComprasDelPrincipalEnHal() throws Exception {
+        var fecha = LocalDateTime.of(2026, 11, 15, 13, 0);
+        when(ventas.listarHistorialPorUsuario(21)).thenReturn(List.of(
+                new VentaHistorialDTO(7, fecha, BigDecimal.TEN, BigDecimal.ONE, new BigDecimal("11"), "Pendiente", 2L)));
+
+        mvc.perform(autenticada("GET", "/ventas/mis-compras?idUsuario=22", tokenUsuario))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaTypes.HAL_JSON))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$._links.self.href").value("http://localhost/api/v1/ventas/mis-compras"))
+                .andExpect(jsonPath("$._embedded.ventas[0].idVenta").value(7))
+                .andExpect(jsonPath("$._embedded.ventas[0].cantidadTotalItems").value(2))
+                .andExpect(jsonPath("$._embedded.ventas[0].claveCompra").doesNotExist())
+                .andExpect(jsonPath("$._embedded.ventas[0].huellaCompra").doesNotExist())
+                .andExpect(jsonPath("$._embedded.ventas[0]._links.self.href").value("http://localhost/api/v1/ventas/7"))
+                .andExpect(jsonPath("$._embedded.ventas[0]._links.mis-compras.href")
+                        .value("http://localhost/api/v1/ventas/mis-compras"));
+        verify(ventas).listarHistorialPorUsuario(21);
+    }
+
+    @Test
+    void detalleDevuelveHalParaElPropietarioY404ParaOtrasCuentas() throws Exception {
+        var venta = Venta.builder().idVenta(7).usuario(propietario)
+                .estadoVenta(EstadoVenta.builder().nombreEstado("Pendiente").build())
+                .metodoEnvio(MetodoEnvio.builder().idMetodoEnvio(1).nombreMetodo("Retiro").build())
+                .huellaCompra("interna").build();
+        when(ventas.findByIdVentaAndUsuario_IdUsuario(7, 21)).thenReturn(Optional.of(venta));
+
+        mvc.perform(autenticada("GET", "/ventas/7?idUsuario=22", tokenUsuario))
+                .andExpect(status().isOk())
+                .andExpect(content().contentTypeCompatibleWith(MediaTypes.HAL_JSON))
+                .andExpect(header().string("Cache-Control", "no-store"))
+                .andExpect(jsonPath("$.idVenta").value(7))
+                .andExpect(jsonPath("$.items").isEmpty())
+                .andExpect(jsonPath("$.envio.nombre").value("Retiro"))
+                .andExpect(jsonPath("$.huellaCompra").doesNotExist())
+                .andExpect(jsonPath("$._links.self.href").value("http://localhost/api/v1/ventas/7"))
+                .andExpect(jsonPath("$._links.mis-compras.href").value("http://localhost/api/v1/ventas/mis-compras"));
+
+        mvc.perform(autenticada("GET", "/ventas/7?idUsuario=21", tokenAdmin)).andExpect(status().isNotFound());
+        mvc.perform(autenticada("GET", "/ventas/7?idUsuario=21", tokenOtraCuenta)).andExpect(status().isNotFound());
+        verify(ventas).findByIdVentaAndUsuario_IdUsuario(7, 22);
+        verify(ventas).findByIdVentaAndUsuario_IdUsuario(7, 23);
     }
 
     private Direccion direccion() {

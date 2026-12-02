@@ -4,6 +4,14 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.server.ResponseStatusException;
 import org.springframework.transaction.annotation.Transactional;
 import com.shoparmas.gta.DTO.VentaDTO;
+import com.shoparmas.gta.dto.DetalleVentaItemDTO;
+import com.shoparmas.gta.dto.VentaDetalleDTO;
+import com.shoparmas.gta.dto.VentaHistorialDTO;
+import com.shoparmas.gta.repository.DetalleVentaRepository;
+import com.shoparmas.gta.repository.ImagenProductoRepository;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import com.shoparmas.gta.model.Venta;
 import com.shoparmas.gta.repository.VentaRepository;
 
@@ -24,6 +32,54 @@ public class VentaService {
     private EstadoVentaService estadoVentaService;
     @Autowired 
     private MetodoEnvioService metodoEnvioService;
+
+    @Autowired
+    private DetalleVentaRepository detalleVentaRepository;
+    @Autowired
+    private ImagenProductoRepository imagenProductoRepository;
+
+    @Transactional(readOnly = true)
+    public List<VentaHistorialDTO> listarMisVentas(Integer idUsuario) {
+        return ventaRepository.listarHistorialPorUsuario(idUsuario);
+    }
+
+    @Transactional(readOnly = true)
+    public VentaDetalleDTO obtenerDetalleMiVenta(Integer idUsuario, Integer idVenta) {
+        var venta = buscarVentaDelUsuario(idVenta, idUsuario);
+        var detalles = detalleVentaRepository
+                .findByVenta_IdVentaAndVenta_Usuario_IdUsuarioOrderByIdDetalleVentaAsc(idVenta, idUsuario);
+        var idsProducto = detalles.stream().map(detalle -> detalle.getProducto().getIdProducto()).distinct().toList();
+        Map<Integer, String> urls = new HashMap<>();
+        if (!idsProducto.isEmpty()) {
+            for (var imagen : imagenProductoRepository
+                    .findByProducto_IdProductoInOrderByImagenPrincipalDescIdImagenAsc(idsProducto)) {
+                if (Boolean.TRUE.equals(imagen.getImagenPrincipal())) {
+                    urls.putIfAbsent(imagen.getProducto().getIdProducto(), imagen.getUrlImagen());
+                }
+            }
+        }
+
+        var items = detalles.stream().map(detalle -> {
+            var producto = detalle.getProducto();
+            return new DetalleVentaItemDTO(producto.getIdProducto(), producto.getNombreProducto(),
+                    detalle.getCantidad(), detalle.getPrecioUnitario(), detalle.getSubtotal(),
+                    urls.get(producto.getIdProducto()));
+        }).toList();
+        var direccion = venta.getDireccion();
+        var entrega = direccion == null ? null : new VentaDetalleDTO.DireccionEntrega(direccion.getIdDireccion(),
+                direccion.getCalle(), direccion.getNumero(), direccion.getDepartamento(),
+                direccion.getComuna().getNombreComuna(), direccion.getCodigoPostal(), direccion.getReferencia());
+        var metodo = venta.getMetodoEnvio();
+        return new VentaDetalleDTO(venta.getIdVenta(), venta.getFechaVenta(), venta.getSubtotal(),
+                venta.getCostoEnvio(), venta.getTotal(), venta.getEstadoVenta().getNombreEstado(),
+                items.stream().mapToLong(DetalleVentaItemDTO::cantidad).sum(),
+                items, entrega, new VentaDetalleDTO.Envio(metodo.getIdMetodoEnvio(), metodo.getNombreMetodo()));
+    }
+
+    private Venta buscarVentaDelUsuario(Integer idVenta, Integer idUsuario) {
+        return ventaRepository.findByIdVentaAndUsuario_IdUsuario(idVenta, idUsuario)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Venta no encontrada"));
+    }
 
     private Venta buscarVenta(Integer idVenta) {
         log.info("Buscando venta con ID: {}", idVenta);
@@ -49,9 +105,7 @@ public class VentaService {
 
     @Transactional(readOnly = true)
     public VentaDTO obtenerVentaPorId(Integer idVenta, Integer idUsuario) {
-        Venta venta = ventaRepository.findByIdVentaAndUsuario_IdUsuario(idVenta, idUsuario)
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Venta no encontrado con ID: " + idVenta));
-        return convertirADTO(venta);
+        return convertirADTO(buscarVentaDelUsuario(idVenta, idUsuario));
     }
 
     public VentaDTO crearVenta(VentaDTO ventaDTO) {

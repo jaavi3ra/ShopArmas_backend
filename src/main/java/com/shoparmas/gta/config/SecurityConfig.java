@@ -122,6 +122,8 @@ public class SecurityConfig {
                                 "/api/v1/direccion/{idDireccion}",
                                 "/api/v1/comuna",
                                 "/api/v1/venta/{idVenta}",
+                                "/api/v1/ventas/mis-compras",
+                                "/api/v1/ventas/{idVenta}",
                                 "/api/v1/detalle-venta/{idDetalleVenta}").hasAnyRole("USUARIO", "ADMINISTRADOR")
                         .requestMatchers(HttpMethod.POST,
                                 "/api/v1/favorito",

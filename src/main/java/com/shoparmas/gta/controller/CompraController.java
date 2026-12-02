@@ -40,7 +40,7 @@ public class CompraController {
             @Valid @RequestBody Pedido pedido) {
         var confirmacion = servicio.confirmar(comprador.perfil().idUsuario(), pedido);
         return EntityModel.of(confirmacion,
-                linkTo(VentaController.class).slash(confirmacion.idVenta()).withSelfRel());
+                linkTo(methodOn(VentaController.class).obtenerVentaPorId(confirmacion.idVenta(), null)).withSelfRel());
     }
 
     @ExceptionHandler(CompraService.CompraRechazada.class)
